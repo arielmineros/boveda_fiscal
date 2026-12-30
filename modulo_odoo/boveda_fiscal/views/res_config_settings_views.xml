@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.boveda.fiscal</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Bóveda Fiscal" string="Bóveda Fiscal" name="boveda_fiscal"
+                     logo="/account/static/description/icon.png" groups="base.group_system">
+                    <block title="Acceso de la API central">
+                        <setting string="Llave de API"
+                                 help="La API central la envía en Authorization: Bearer. Sin llave, las rutas responden 401.">
+                            <div invisible="boveda_llave_creada">Aún no hay llave.</div>
+                            <div invisible="not boveda_llave_creada">
+                                Vigente desde <field name="boveda_llave_creada" class="oe_inline"/>
+                            </div>
+                            <button name="action_boveda_generar_llave" type="object" class="btn-link"
+                                    icon="fa-key" string="Generar llave nueva"
+                                    confirm="La llave actual seguirá aceptándose como anterior, y la anterior dejará de servir. ¿Continuar?"/>
+                        </setting>
+                        <setting string="Llave anterior" invisible="not boveda_hay_llave_anterior"
+                                 help="Todavía se acepta. Retírela cuando la API central ya use la nueva.">
+                            <field name="boveda_hay_llave_anterior" invisible="1"/>
+                            <button name="action_boveda_retirar_llave_anterior" type="object" class="btn-link"
+                                    icon="fa-trash" string="Retirar llave anterior"/>
+                        </setting>
+                    </block>
+                    <block title="Campos de account.move" help="Nombres técnicos de los campos en esta base.">
+                        <setting string="Estado del DTE" help="Solo salen los documentos con estos valores.">
+                            <div class="row"><label for="boveda_campo_estado" class="col-5" string="Campo"/>
+                                <field name="boveda_campo_estado"/></div>
+                            <div class="row"><label for="boveda_valores_procesado" class="col-5" string="PROCESADO"/>
+                                <field name="boveda_valores_procesado"/></div>
+                            <div class="row"><label for="boveda_valores_invalidado" class="col-5" string="INVALIDADO"/>
+                                <field name="boveda_valores_invalidado"/></div>
+                        </setting>
+                        <setting string="Identificación">
+                            <div class="row"><label for="boveda_campo_codigo" class="col-5" string="Código de generación"/>
+                                <field name="boveda_campo_codigo"/></div>
+                            <div class="row"><label for="boveda_campo_control" class="col-5" string="Número de control"/>
+                                <field name="boveda_campo_control"/></div>
+                            <div class="row"><label for="boveda_campo_tipo" class="col-5" string="Tipo de DTE"/>
+                                <field name="boveda_campo_tipo"/></div>
+                        </setting>
+                        <setting string="Fecha de emisión" help="Manda fecEmi del DTE; el campo de fecha es el respaldo.">
+                            <div class="row"><label for="boveda_campo_json" class="col-5" string="JSON en texto"/>
+                                <field name="boveda_campo_json"/></div>
+                            <div class="row"><label for="boveda_campo_fecha" class="col-5" string="Fecha"/>
+                                <field name="boveda_campo_fecha"/></div>
+                        </setting>
+                        <setting help="Entrega también los DTE del ambiente 00 de Hacienda. Solo para bases de prueba.">
+                            <field name="boveda_aceptar_pruebas"/>
+                        </setting>
+                    </block>
+                    <block title="Cómo reconocer cada archivo"
+                           help="Por campo binario o por nombre del adjunto. Los nombres aceptan *, {numero_control} y {codigo_generacion}; varios valores van separados por comas. Vacío = no usar.">
+                        <setting string="JSON del DTE">
+                            <div class="row"><label for="boveda_dte_json_campos" class="col-5" string="Campos binarios"/>
+                                <field name="boveda_dte_json_campos"/></div>
+                            <div class="row"><label for="boveda_dte_json_nombres" class="col-5" string="Nombre del adjunto"/>
+                                <field name="boveda_dte_json_nombres"/></div>
+                        </setting>
+                        <setting string="PDF del DTE">
+                            <div class="row"><label for="boveda_dte_pdf_campos" class="col-5" string="Campos binarios"/>
+                                <field name="boveda_dte_pdf_campos"/></div>
+                            <div class="row"><label for="boveda_dte_pdf_nombres" class="col-5" string="Nombre del adjunto"/>
+                                <field name="boveda_dte_pdf_nombres"/></div>
+                        </setting>
+                        <setting string="JSON de invalidación"
+                                 help="El evento en texto, con su firma y su sello. Si no hay campo de texto, se busca como adjunto.">
+                            <div class="row"><label for="boveda_campo_evento" class="col-5" string="Evento en texto"/>
+                                <field name="boveda_campo_evento"/></div>
+                            <div class="row"><label for="boveda_campo_evento_firma" class="col-5" string="Firma"/>
+                                <field name="boveda_campo_evento_firma"/></div>
+                            <div class="row"><label for="boveda_campo_evento_sello" class="col-5" string="Sello"/>
+                                <field name="boveda_campo_evento_sello"/></div>
+                            <div class="row"><label for="boveda_invalidacion_json_campos" class="col-5" string="Campos binarios"/>
+                                <field name="boveda_invalidacion_json_campos"/></div>
+                            <div class="row"><label for="boveda_invalidacion_json_nombres" class="col-5" string="Nombre del adjunto"/>
+                                <field name="boveda_invalidacion_json_nombres"/></div>
+                        </setting>
+                        <setting string="PDF de invalidación"
+                                 help="En los correos solo se buscan los enviados después del evento de invalidación.">
+                            <div class="row"><label for="boveda_invalidacion_pdf_correo" class="col-5" string="Nombre en el correo"/>
+                                <field name="boveda_invalidacion_pdf_correo"/></div>
+                            <div class="row"><label for="boveda_invalidacion_pdf_campos" class="col-5" string="Campos binarios"/>
+                                <field name="boveda_invalidacion_pdf_campos"/></div>
+                            <div class="row"><label for="boveda_invalidacion_pdf_nombres" class="col-5" string="Nombre del adjunto"/>
+                                <field name="boveda_invalidacion_pdf_nombres"/></div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

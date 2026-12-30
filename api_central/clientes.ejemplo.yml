@@ -1,0 +1,18 @@
+# Empresas que respalda la API. Para agregar una: un bloque aquí y su llave en .env.
+# codigo es la primera carpeta en S3: en un bucket COMPLIANCE ya no se puede cambiar.
+boveda:
+  clientes:
+    - codigo: piloto
+      nombre: IPCOM
+      url: https://odoo19.ipcomla.net
+      llave-ref: BOVEDA_LLAVE_PILOTO
+      ventana-inicio: "22:00"
+      ventana-fin: "05:00"
+      ritmo: 3
+    - codigo: biggest
+      nombre: Servicios de Alimentos
+      url: https://servicios.ipcomla.net
+      llave-ref: BOVEDA_LLAVE_BIGGEST
+      ventana-inicio: "22:00"
+      ventana-fin: "05:00"
+      ritmo: 3

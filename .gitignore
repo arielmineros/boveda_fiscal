@@ -1,0 +1,26 @@
+# Documentos descargados de los clientes, índice y respaldos
+datos/
+respaldos/
+*.dump
+*.pdf
+
+# Llaves y configuración local
+.env
+.env.*
+!.env.ejemplo
+!.env.prod.ejemplo
+config.ini
+clientes.yml
+clientes.csv
+*.pem
+*.key
+.claude/
+
+# Compilación y temporales
+target/
+__pycache__/
+*.pyc
+*.log
+
+# Copia suelta de otro proyecto (es un ZIP)
+root@ec2-*

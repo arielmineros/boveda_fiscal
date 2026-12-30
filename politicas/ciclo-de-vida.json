@@ -1,0 +1,11 @@
+{
+  "Rules": [
+    {
+      "ID": "frio-a-los-90-dias",
+      "Status": "Enabled",
+      "Filter": { "ObjectSizeGreaterThan": 131072 },
+      "Transitions": [{ "Days": 90, "StorageClass": "GLACIER_IR" }],
+      "NoncurrentVersionTransitions": [{ "NoncurrentDays": 90, "StorageClass": "GLACIER_IR" }]
+    }
+  ]
+}

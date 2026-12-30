@@ -1,0 +1,48 @@
+# Ambiente de pruebas en una PC: la API central y su Postgres. El Odoo con el módulo boveda_fiscal corre aparte
+# (por ejemplo, la copia de prueba de un cliente) y se indica en .env con BOVEDA_ODOO_URL.
+#
+#   cp .env.ejemplo .env      # y llenar BOVEDA_ODOO_URL, BOVEDA_LLAVE y BOVEDA_ADMIN_TOKEN
+#   mkdir -p datos
+#   docker-compose up --build        (o "docker compose up --build" con Compose 2)
+#
+# Los archivos quedan en ./datos/almacen/<cliente>/<año>/<mes>/<tipo>/.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: boveda
+      POSTGRES_USER: boveda
+      POSTGRES_PASSWORD: ${BOVEDA_DB_CLAVE:-boveda}
+    volumes:
+      - indice:/var/lib/postgresql/data
+    ports:
+      # solo desde esta PC: la API se conecta por aquí, y sirve para revisar el índice con psql o DBeaver
+      - "127.0.0.1:${BOVEDA_DB_PUERTO:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boveda -d boveda"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    # en la red de la PC: llega a un Odoo publicado en localhost (aunque sea solo en 127.0.0.1)
+    # con la misma URL que se usa en el navegador
+    network_mode: host
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: pruebas
+      SERVER_ADDRESS: 127.0.0.1
+      SERVER_PORT: ${BOVEDA_API_PUERTO:-8080}
+      BOVEDA_DB_URL: jdbc:postgresql://127.0.0.1:${BOVEDA_DB_PUERTO:-55432}/boveda
+      BOVEDA_DB_USUARIO: boveda
+      BOVEDA_DB_CLAVE: ${BOVEDA_DB_CLAVE:-boveda}
+      BOVEDA_ALMACEN: /datos/almacen
+    volumes:
+      - ./datos:/datos
+
+volumes:
+  indice:

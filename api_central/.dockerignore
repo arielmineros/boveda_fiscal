@@ -1,0 +1,7 @@
+target/
+datos/
+.env
+.env.*
+*.md
+clientes*.yml
+respaldos

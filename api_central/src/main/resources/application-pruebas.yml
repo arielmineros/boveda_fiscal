@@ -1,0 +1,30 @@
+# Ambiente de pruebas en una PC: uno o dos clientes, archivos en ./datos/almacen, sin programación nocturna.
+# Al arrancar baja hasta BOVEDA_MAX_ARCHIVOS archivos; cada arranque siguiente sigue donde quedó el anterior.
+# Los valores vienen del archivo .env (ver .env.ejemplo).
+boveda:
+  almacen:
+    raiz: ${BOVEDA_ALMACEN:./datos/almacen}
+  admin:
+    token: ${BOVEDA_ADMIN_TOKEN:}
+  sincronizacion:
+    max-archivos: ${BOVEDA_MAX_ARCHIVOS:20}
+  programacion:
+    activa: false
+  pruebas:
+    sincronizar-al-iniciar: ${BOVEDA_SINCRONIZAR_AL_INICIAR:true}
+  clientes:
+    - codigo: ${BOVEDA_CLIENTE:piloto}
+      nombre: ${BOVEDA_CLIENTE_NOMBRE:Cliente piloto}
+      url: ${BOVEDA_ODOO_URL:}
+      llave-ref: BOVEDA_LLAVE
+      ritmo: ${BOVEDA_RITMO:3}
+      ventana-inicio: ${BOVEDA_VENTANA_INICIO:22:00}
+      ventana-fin: ${BOVEDA_VENTANA_FIN:05:00}
+    # Segundo cliente, opcional: se registra solo si BOVEDA_CLIENTE2 tiene un código.
+    - codigo: ${BOVEDA_CLIENTE2:}
+      nombre: ${BOVEDA_CLIENTE2_NOMBRE:Cliente 2}
+      url: ${BOVEDA_ODOO_URL2:}
+      llave-ref: BOVEDA_LLAVE2
+      ritmo: ${BOVEDA_RITMO:3}
+      ventana-inicio: ${BOVEDA_VENTANA_INICIO:22:00}
+      ventana-fin: ${BOVEDA_VENTANA_FIN:05:00}

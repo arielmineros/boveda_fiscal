@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Valores iniciales para sv_fe (IPCOM, Odoo 19). Se cambian en Ajustes > Bóveda Fiscal; con
+     noupdate y forcecreate="0", actualizar el módulo no pisa ni recrea lo que se cambió o se vació. -->
+<odoo noupdate="1">
+    <record id="param_campo_estado" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_estado</field>
+        <field name="value">dte_estado</field>
+    </record>
+    <record id="param_valores_procesado" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.valores_procesado</field>
+        <field name="value">PROCESADO</field>
+    </record>
+    <record id="param_valores_invalidado" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.valores_invalidado</field>
+        <field name="value">INVALIDADO</field>
+    </record>
+    <record id="param_campo_codigo" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_codigo</field>
+        <field name="value">uuid</field>
+    </record>
+    <record id="param_campo_control" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_control</field>
+        <field name="value">control</field>
+    </record>
+    <record id="param_campo_tipo" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_tipo</field>
+        <field name="value">fe_codigo</field>
+    </record>
+    <record id="param_campo_fecha" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_fecha</field>
+        <field name="value">date_confirm</field>
+    </record>
+    <record id="param_campo_json" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_json</field>
+        <field name="value">doc_json</field>
+    </record>
+    <record id="param_dte_json_campos" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.dte_json_campos</field>
+        <field name="value">json_report</field>
+    </record>
+    <record id="param_dte_json_nombres" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.dte_json_nombres</field>
+        <field name="value">{numero_control}.json</field>
+    </record>
+    <record id="param_dte_pdf_campos" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.dte_pdf_campos</field>
+        <field name="value">pdf_report</field>
+    </record>
+    <record id="param_dte_pdf_nombres" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.dte_pdf_nombres</field>
+        <field name="value">{numero_control}.pdf</field>
+    </record>
+    <record id="param_campo_evento" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_evento</field>
+        <field name="value">reversion_json</field>
+    </record>
+    <record id="param_campo_evento_firma" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_evento_firma</field>
+        <field name="value">reversion_firmado</field>
+    </record>
+    <record id="param_campo_evento_sello" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.campo_evento_sello</field>
+        <field name="value">reversion_sello</field>
+    </record>
+    <record id="param_invalidacion_pdf_correo" model="ir.config_parameter" forcecreate="0">
+        <field name="key">boveda_fiscal.invalidacion_pdf_correo</field>
+        <field name="value">{numero_control}.pdf</field>
+    </record>
+</odoo>

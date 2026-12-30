@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Con él se atienden las rutas de la bóveda. Sin grupos no puede leer ni escribir nada por el ORM,
+         inactivo no puede iniciar sesión, y al no ser interno no consume una licencia. -->
+    <record id="contacto_tecnico" model="res.partner">
+        <field name="name">Bóveda Fiscal (usuario técnico)</field>
+        <field name="active" eval="False"/>
+    </record>
+    <record id="usuario_tecnico" model="res.users">
+        <field name="login">boveda_fiscal_tecnico</field>
+        <field name="partner_id" ref="contacto_tecnico"/>
+        <field name="group_ids" eval="[Command.set([])]"/>
+        <field name="active" eval="False"/>
+    </record>
+</odoo>

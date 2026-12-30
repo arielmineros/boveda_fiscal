@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: boveda-api-central
+  datasource:
+    url: ${BOVEDA_DB_URL:jdbc:postgresql://localhost:5432/boveda}
+    username: ${BOVEDA_DB_USUARIO:boveda}
+    password: ${BOVEDA_DB_CLAVE:}
+    hikari:
+      # una conexión por candado de cliente más las de trabajo
+      maximum-pool-size: 20
+  jackson:
+    # el mismo estilo que el contrato del módulo: codigo_generacion, max_archivos...
+    property-naming-strategy: SNAKE_CASE
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+boveda:
+  almacen:
+    # disco o s3. Con s3, raiz es solo de donde toma los archivos el modo copiar
+    tipo: ${BOVEDA_ALMACEN_TIPO:disco}
+    raiz: ${BOVEDA_ALMACEN:/var/lib/boveda/almacen}
+    s3:
+      bucket: ${BOVEDA_S3_BUCKET:}
+      region: ${BOVEDA_S3_REGION:us-east-1}
+      # la que debe tener el bucket: GOVERNANCE (pruebas) o COMPLIANCE (definitivo). Si no coincide, no arranca
+      retencion: ${BOVEDA_S3_RETENCION:}
+      # solo para un S3 simulado
+      endpoint: ${BOVEDA_S3_ENDPOINT:}
+  admin:
+    token: ${BOVEDA_ADMIN_TOKEN:}
+  sincronizacion:
+    # 0 = sin límite; una corrida manual puede pedir otro con max_archivos
+    max-archivos: 0
+    traslape: 48h
+    latencia-lenta: 3s
+    reintentos: 3
+    tiempo-de-espera: 120s
+    factor-fuera-de-ventana: 0.5
+  programacion:
+    activa: true
+    cada: PT5M
+  pruebas:
+    sincronizar-al-iniciar: false
+  # Un elemento por cliente. Ejemplo:
+  # clientes:
+  #   - codigo: ipcom                      # primera carpeta en el almacén: no se cambia después
+  #     nombre: IPCOM
+  #     url: https://odoo.ipcom.com.sv
+  #     llave-ref: BOVEDA_LLAVE_IPCOM      # variable de entorno con la llave de Ajustes > Bóveda Fiscal
+  #     ventana-inicio: "22:00"
+  #     ventana-fin: "05:00"
+  #     ritmo: 3                           # archivos por segundo
+  clientes: []

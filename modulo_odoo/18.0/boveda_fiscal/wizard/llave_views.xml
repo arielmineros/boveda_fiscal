@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="llave_view_form" model="ir.ui.view">
+        <field name="name">boveda_fiscal.llave.form</field>
+        <field name="model">boveda_fiscal.llave</field>
+        <field name="arch" type="xml">
+            <form>
+                <p>Copie la llave ahora y guárdela en la API central. Odoo solo conserva su hash y no
+                    podrá mostrarla de nuevo.</p>
+                <field name="llave" widget="CopyClipboardChar"/>
+                <p class="text-muted">La llave anterior sigue aceptándose hasta que la retire en Ajustes.</p>
+                <footer>
+                    <button string="Ya la copié" special="cancel" class="btn-primary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

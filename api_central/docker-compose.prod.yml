@@ -1,0 +1,81 @@
+# Producción en una EC2 con el rol de la bóveda asignado. Pasos en DESPLIEGUE_EC2.md.
+#
+#   cp .env.prod.ejemplo .env && cp clientes.ejemplo.yml clientes.yml     # y llenarlos
+#   docker compose -f docker-compose.prod.yml up --build -d
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: boveda
+      POSTGRES_USER: boveda
+      POSTGRES_PASSWORD: ${BOVEDA_DB_CLAVE:?defina BOVEDA_DB_CLAVE en .env}
+    volumes:
+      - indice:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${BOVEDA_DB_PUERTO:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boveda -d boveda"]
+      interval: 5s
+      retries: 20
+    logging: &bitacora
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  api:
+    build: .
+    restart: unless-stopped
+    # en la red del servidor: toma el rol de la EC2 sin cambiar nada en la instancia
+    network_mode: host
+    mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # solo desde el propio servidor; para administrar, un túnel SSH
+      SERVER_ADDRESS: 127.0.0.1
+      SERVER_PORT: ${BOVEDA_API_PUERTO:-8080}
+      BOVEDA_DB_URL: jdbc:postgresql://127.0.0.1:${BOVEDA_DB_PUERTO:-5432}/boveda
+      BOVEDA_DB_USUARIO: boveda
+      BOVEDA_ALMACEN_TIPO: s3
+      BOVEDA_ALMACEN: /datos/almacen
+      BOVEDA_PROGRAMACION_ACTIVA: ${BOVEDA_PROGRAMACION_ACTIVA:-false}
+      BOVEDA_SINCRONIZACION_MAXARCHIVOS: ${BOVEDA_MAX_ARCHIVOS:-0}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/clientes.yml
+    volumes:
+      - ./clientes.yml:/config/clientes.yml:ro
+      # solo lo lee el modo copiar, para subir lo que ya se descargó en otra máquina
+      - ./datos:/datos:ro
+    logging: *bitacora
+
+  respaldo:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: boveda
+      PGDATABASE: boveda
+      PGPASSWORD: ${BOVEDA_DB_CLAVE}
+    volumes:
+      - ./respaldos:/respaldos
+    # un respaldo del índice al arrancar y luego uno por día; se guardan 14 días
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        while true; do
+          f=/respaldos/indice_$$(date +%F).dump
+          if pg_dump -Fc -f "$$f.parcial"; then mv "$$f.parcial" "$$f"; echo "respaldo $$f"; else echo "ERROR: falló el respaldo"; fi
+          find /respaldos -name 'indice_*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    logging: *bitacora
+
+volumes:
+  indice:

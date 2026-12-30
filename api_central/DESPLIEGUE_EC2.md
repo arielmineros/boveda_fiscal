@@ -1,0 +1,95 @@
+# Desplegar la API central en una EC2
+
+Requisitos: el bucket, la política y el rol de [GUIA_BUCKET.md](../GUIA_BUCKET.md), y una EC2 con Ubuntu (2 GB de RAM,
+por ejemplo `t3.small`, y 20 GB de disco) con **Elastic IP** y el rol asignado. En el security group, de entrada solo
+SSH desde su IP: la API no se publica.
+
+## 1. Instalar Docker en la EC2
+
+```bash
+sudo apt update && sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker $USER      # cierre la sesión SSH y vuelva a entrar
+```
+
+## 2. Subir el código (desde su PC, dentro de `api_central/`)
+
+```bash
+rsync -av --exclude target --exclude datos --exclude .env --exclude clientes.yml ./ ubuntu@IP:~/api_central/
+```
+
+## 3. Configurar (en la EC2)
+
+```bash
+cd ~/api_central
+cp .env.prod.ejemplo .env && chmod 600 .env
+cp clientes.ejemplo.yml clientes.yml
+mkdir -p datos respaldos
+nano .env          # claves, llaves de Odoo y región del bucket
+nano clientes.yml  # revise URL y códigos
+```
+
+## 4. Permitir la EC2 en cada Odoo
+
+En el nginx de cada Odoo, `/boveda/` debe aceptar la **Elastic IP** de la EC2.
+
+## 5. Pasar el índice y los archivos de la PC (recomendado)
+
+Así no se vuelve a descargar lo que ya tiene. En su PC, dentro de `api_central/`:
+
+```bash
+docker-compose exec -T db pg_dump -U boveda -Fc boveda > datos/respaldo/indice_para_ec2.dump
+rsync -av datos/almacen datos/respaldo/indice_para_ec2.dump ubuntu@IP:~/api_central/datos/
+```
+
+En la EC2, **antes** de arrancar la API por primera vez:
+
+```bash
+C="docker compose -f docker-compose.prod.yml"
+$C up -d db
+sleep 15
+$C exec -T db pg_restore -U boveda -d boveda --no-owner < datos/indice_para_ec2.dump
+```
+
+Los códigos de `clientes.yml` deben ser los mismos que en la PC (`piloto` y `biggest`). Si prefiere empezar de cero,
+salte este paso.
+
+## 6. Arrancar
+
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.prod.yml logs api | grep -E "Almacén en|registrado|ERROR"
+```
+
+Debe decir `Almacén en s3://boveda-fiscal-ipcom-prueba (GOVERNANCE, 1 días)` y los dos clientes. La primera compilación
+tarda unos minutos.
+
+## 7. Copiar y verificar
+
+```bash
+T="Authorization: Bearer $(grep ^BOVEDA_ADMIN_TOKEN= .env | cut -d= -f2-)"; A=http://127.0.0.1:8080/api/admin
+pedir() { curl -sS -H "$T" -X POST -H 'Content-Type: application/json' -d "$2" $A/clientes/$1/sincronizaciones; echo; }
+
+pedir piloto  '{"modo":"copiar","max_archivos":0}'     # solo si hizo el paso 5
+pedir biggest '{"modo":"copiar","max_archivos":0}'
+curl -sS -H "$T" $A/sincronizaciones/ID                # con el id que devolvió; espere TERMINADA
+pedir piloto  '{"modo":"incremental","max_archivos":20}'
+pedir piloto  '{"modo":"verificar"}'
+```
+
+En `biggest` la carga inicial está a medias: `verificar` reportará como pendiente casi todo, y es lo esperado.
+
+## 8. Dejarlo automático
+
+Cuando lo anterior esté bien, en `.env` ponga `BOVEDA_PROGRAMACION_ACTIVA=true` y aplique con
+`docker compose -f docker-compose.prod.yml up -d`.
+
+**Ojo:** esa noche empieza a continuar toda carga inicial pendiente (en `biggest`, unos 64 900 archivos), limitada a
+`BOVEDA_MAX_ARCHIVOS` por corrida. Con un límite mayor que 0, la programación lanza otra corrida a los 5 minutos hasta
+terminar, así que **el límite no frena la carga inicial**. Para no descargar `biggest`, agréguele `activo: false`
+en `clientes.yml` (tampoco podrá lanzarlo a mano), o no active la programación.
+
+## Límites de esta versión
+
+- Los respaldos del índice quedan en `respaldos/`, **en el mismo servidor**. Cópielos fuera o active snapshots del
+  disco (AWS Backup o Data Lifecycle Manager).
+- La verificación semanal todavía no es automática.
