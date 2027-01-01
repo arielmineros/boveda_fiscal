@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { pedir } from './api.js'
+import Documentos from './Documentos.jsx'
 import Formulario from './Formulario.jsx'
 
 // se borra al cerrar la pestaña
@@ -10,6 +11,8 @@ export default function App() {
   const [empresas, setEmpresas] = useState(null)
   const [programacionActiva, setProgramacionActiva] = useState(true)
   const [editando, setEditando] = useState(null) // null, 'nueva' o una empresa
+  const [viendo, setViendo] = useState(null) // la empresa cuyos documentos se consultan
+  const [almacen, setAlmacen] = useState('')
   const [error, setError] = useState('')
 
   const salir = useCallback(() => {
@@ -17,6 +20,7 @@ export default function App() {
     setToken('')
     setEmpresas(null)
     setEditando(null)
+    setViendo(null)
   }, [])
 
   const cargar = useCallback(async () => {
@@ -24,6 +28,7 @@ export default function App() {
       const [estado, lista] = await Promise.all([pedir(token, '/estado'), pedir(token, '/clientes')])
       setProgramacionActiva(estado.programacion_activa)
       setEmpresas(lista)
+      setAlmacen(estado.almacen)
       setError('')
     } catch (e) {
       if (e.estado === 401) salir()
@@ -66,6 +71,11 @@ export default function App() {
         <button className="secundario" onClick={salir}>Salir</button>
       </header>
 
+      {almacen && (
+        <p className={almacen === 'disco' ? 'modo' : 'modo produccion'}>
+          {almacen === 'disco' ? 'Pruebas · archivos en el disco de esta máquina' : `Producción · ${almacen}`}
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       {!programacionActiva && (
         <p className="aviso">
@@ -73,7 +83,9 @@ export default function App() {
         </p>
       )}
 
-      {editando ? (
+      {viendo ? (
+        <Documentos token={token} empresa={viendo} alVolver={() => setViendo(null)} />
+      ) : editando ? (
         <Formulario
           key={editando.codigo ?? 'nueva'}
           token={token}
@@ -98,7 +110,10 @@ export default function App() {
                 </p>
                 {!e.tiene_llave && <p className="error">Falta la llave</p>}
               </div>
-              <button className="secundario" onClick={() => setEditando(e)}>Editar</button>
+              <div className="botones">
+                <button onClick={() => setViendo(e)}>Documentos</button>
+                <button className="secundario" onClick={() => setEditando(e)}>Editar</button>
+              </div>
             </section>
           ))}
         </>

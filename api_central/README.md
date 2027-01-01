@@ -74,7 +74,13 @@ curl -H "$T" -X POST -H 'Content-Type: application/json' \
 curl -H "$T" $A/sincronizaciones/3                            # avance, contadores y anomalías
 curl -H "$T" -X POST $A/sincronizaciones/3/pausar             # y /reanudar
 curl -H "$T" "$A/clientes/piloto/documentos?numero_control=DTE-01-..."   # buscar, con sus archivos
+curl -H "$T" "$A/clientes/piloto/documentos?desde=2026-11-01&hasta=2026-11-30&pagina=1&limite=50"
+curl -H "$T" -OJ $A/clientes/piloto/archivos/123              # descargar un archivo (id de la búsqueda)
+curl -H "$T" $A/estado                                        # almacen: disco o s3://bucket
 ```
+
+Las consultas son las mismas en pruebas y en producción: cada instalación lee de su propio almacén (disco o S3). Con S3,
+un archivo que todavía no se copió al bucket responde 404.
 
 | `modo` | Qué hace |
 |---|---|
@@ -155,7 +161,8 @@ Mientras corre, tiene el candado del cliente: no se puede sincronizar a la vez.
 ## Web
 
 `docker-compose up --build -d` levanta también la web (carpeta `../web`, React) en http://127.0.0.1:8088. Se entra con
-`BOVEDA_ADMIN_TOKEN` y sirve para agregar empresas con su llave y definir el horario de cada una.
+`BOVEDA_ADMIN_TOKEN` y sirve para agregar empresas con su llave, definir el horario de cada una y buscar y descargar sus
+documentos. Arriba indica si es la instalación de pruebas (disco) o la de producción (S3).
 
 - La llave escrita en la web se guarda cifrada con `BOVEDA_CLAVE_MAESTRA` y ninguna ruta la devuelve.
 - Lo que se edita en la web ya no lo pisa la configuración (`.env` o `clientes.yml`) al arrancar.

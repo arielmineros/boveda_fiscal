@@ -313,6 +313,22 @@ public class Indice {
                 .param(documentoId).query(ARCHIVO_MAPPER).list();
     }
 
+    /** @param versionId la de S3 en ese bucket; null en disco o si todavía no se copió */
+    public record ArchivoParaLeer(String rol, String ruta, long tamano, String versionId) {
+    }
+
+    /** Solo si el archivo es de ese cliente. */
+    public Optional<ArchivoParaLeer> archivoParaLeer(long clienteId, long archivoId, String bucket) {
+        return db.sql("""
+                SELECT a.rol, a.ruta, a.tamano, c.version_id
+                  FROM archivo a JOIN documento d ON d.id = a.documento_id
+                  LEFT JOIN copia_s3 c ON c.archivo_id = a.id AND c.bucket = ?::text
+                 WHERE d.cliente_id = ? AND a.id = ?
+                """).params(bucket, clienteId, archivoId)
+                .query((rs, n) -> new ArchivoParaLeer(rs.getString(1), rs.getString(2), rs.getLong(3),
+                        rs.getString(4))).optional();
+    }
+
     /** Un reenvío idéntico: mismo contenido, otro adjunto en Odoo. */
     public void anotarOrigen(long archivoId, Long attachmentId, String sha1) {
         db.sql("UPDATE archivo SET odoo_attachment_id = ?, odoo_sha1 = ? WHERE id = ?")
@@ -456,7 +472,8 @@ public class Indice {
     }
 
     /** Búsqueda por código de generación o número de control, para restaurar un documento. */
-    public List<Map<String, Object>> buscarDocumentos(long clienteId, String codigo, String control, int limite) {
+    public List<Map<String, Object>> buscarDocumentos(long clienteId, String codigo, String control, LocalDate desde,
+                                                      LocalDate hasta, int limite, long saltar) {
         return db.sql("""
                 SELECT id, codigo_generacion, numero_control, tipo_dte, odoo_move_id, odoo_move_name,
                        to_char(fecha_emision, 'YYYY-MM-DD') AS fecha_emision, receptor_documento, receptor_nombre,
@@ -465,8 +482,13 @@ public class Indice {
                  WHERE cliente_id = :c AND (CAST(:codigo AS text) IS NULL OR upper(codigo_generacion) = upper(:codigo)
                                             OR codigo_invalidacion = upper(:codigo))
                    AND (CAST(:control AS text) IS NULL OR numero_control = :control)
-                 ORDER BY id DESC LIMIT :limite
-                """).param("c", clienteId).param("codigo", codigo).param("control", control).param("limite", limite)
+                   AND (CAST(:desde AS date) IS NULL OR fecha_emision >= CAST(:desde AS date))
+                   AND (CAST(:hasta AS date) IS NULL OR fecha_emision <= CAST(:hasta AS date))
+                 ORDER BY id DESC LIMIT :limite OFFSET :saltar
+                """).param("c", clienteId).param("codigo", codigo).param("control", control)
+                .param("desde", desde == null ? null : desde.toString())
+                .param("hasta", hasta == null ? null : hasta.toString())
+                .param("limite", limite).param("saltar", saltar)
                 .query().listOfRows();
     }
 

@@ -18,3 +18,9 @@ button.secundario { background: transparent; color: inherit; border-color: #8888
 button:disabled { opacity: .6; }
 .error { color: #dc2626; margin: 0; }
 .aviso { border-left: 4px solid #d97706; padding-left: .75rem; }
+.modo { display: inline-block; border: 1px solid #2563eb; border-radius: 1rem; padding: .15rem .75rem; margin: 0; font-size: .9rem; }
+.modo.produccion { border-color: #d97706; }
+.documento p { margin: .3rem 0 .6rem; }
+.documento strong { overflow-wrap: anywhere; }
+.archivos { display: flex; flex-wrap: wrap; gap: .5rem; }
+.paginas { align-items: center; margin-top: 1rem; }

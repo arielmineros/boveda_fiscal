@@ -1,3 +1,17 @@
+/** Baja un archivo con el token: un enlace directo no podría enviarlo. */
+export async function descargar(token, ruta, nombre) {
+  const respuesta = await fetch(`/api/admin${ruta}`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!respuesta.ok) {
+    const cuerpo = await respuesta.json().catch(() => null)
+    throw new Error(cuerpo?.mensaje ?? `No se pudo descargar (HTTP ${respuesta.status})`)
+  }
+  const enlace = document.createElement('a')
+  enlace.href = URL.createObjectURL(await respuesta.blob())
+  enlace.download = nombre
+  enlace.click()
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000)
+}
+
 export async function pedir(token, ruta, opciones = {}) {
   const respuesta = await fetch(`/api/admin${ruta}`, {
     ...opciones,

@@ -455,7 +455,7 @@ class SincronizacionTest {
         correr(Solicitud.de("incremental"));
 
         String evento = "EV-" + docs.get(0).codigo;
-        assertThat(indice.buscarDocumentos(1, evento.toLowerCase(), null, 5)).extracting(d -> d.get("codigo_generacion"))
+        assertThat(indice.buscarDocumentos(1, evento.toLowerCase(), null, null, null, 5, 0)).extracting(d -> d.get("codigo_generacion"))
                 .containsExactly(docs.get(0).codigo);
         long invalidada = indice.documento(1, docs.get(0).codigo).orElseThrow().id();
         assertThat(indice.relacionesDe(invalidada)).extracting(r -> r.get("tipo") + " " + r.get("numero_documento"))
@@ -690,6 +690,32 @@ class SincronizacionTest {
 
         HttpResponse<String> clientes = pedir(http, "GET", "/api/admin/clientes", ADMIN, null);
         assertThat(clientes.body()).contains("\"codigo\":\"prueba\"", "\"version_odoo\":\"19.0\"");
+    }
+
+    @Test
+    void losArchivosGuardadosSeConsultanYDescarganPorLaApi() throws Exception {
+        List<ModuloFalso.Doc> docs = agregar(2);
+        correr(Solicitud.de("inicial"));
+        HttpClient http = HttpClient.newHttpClient();
+        String base = "/api/admin/clientes/prueba/";
+
+        String lista = pedir(http, "GET", base + "documentos?desde=2026-11-01&hasta=2026-11-30&limite=1", ADMIN, null)
+                .body();
+        String pagina2 = pedir(http, "GET", base + "documentos?limite=1&pagina=2", ADMIN, null).body();
+        assertThat(lista).contains(docs.get(1).codigo).doesNotContain(docs.get(0).codigo);
+        assertThat(pagina2).contains(docs.get(0).codigo).doesNotContain(docs.get(1).codigo);
+        assertThat(pedir(http, "GET", base + "documentos?desde=2027-01-01", ADMIN, null).body()).isEqualTo("[]");
+
+        for (Map<String, Object> fila : db.sql("SELECT id, ruta FROM archivo").query().listOfRows()) {
+            String ruta = (String) fila.get("ruta");
+            HttpResponse<String> archivo = pedir(http, "GET", base + "archivos/" + fila.get("id"), ADMIN, null);
+            assertThat(archivo.statusCode()).isEqualTo(200);
+            assertThat(archivo.body().getBytes(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo(leer(ruta));
+            assertThat(archivo.headers().firstValue("Content-Disposition").orElseThrow())
+                    .contains(ruta.substring(ruta.lastIndexOf('/') + 1));
+        }
+        assertThat(pedir(http, "GET", base + "archivos/1", null, null).statusCode()).isEqualTo(401);
+        assertThat(pedir(http, "GET", base + "archivos/999999", ADMIN, null).statusCode()).isEqualTo(404);
     }
 
     // ------------------------------------------------------------------ ayudas
