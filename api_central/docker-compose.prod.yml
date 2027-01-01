@@ -41,7 +41,8 @@ services:
       BOVEDA_CLAVE_MAESTRA: ${BOVEDA_CLAVE_MAESTRA:?defina BOVEDA_CLAVE_MAESTRA en .env}
       BOVEDA_S3_BUCKET: ${BOVEDA_S3_BUCKET:?defina BOVEDA_S3_BUCKET en .env}
       # solo desde el propio servidor; para administrar, un túnel SSH
-      SERVER_ADDRESS: 127.0.0.1
+      # 172.17.0.1 (la IP de Docker en el servidor) si la web se publica con nginx-proxy
+      SERVER_ADDRESS: ${BOVEDA_API_IP:-127.0.0.1}
       SERVER_PORT: ${BOVEDA_API_PUERTO:-8080}
       BOVEDA_DB_URL: jdbc:postgresql://127.0.0.1:${BOVEDA_DB_PUERTO:-5432}/boveda
       BOVEDA_DB_USUARIO: boveda
@@ -56,7 +57,7 @@ services:
       - ./datos:/datos:ro
     healthcheck:
       # la imagen no trae curl: basta con que el puerto acepte conexiones
-      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/${BOVEDA_API_PUERTO:-8080}"]
+      test: ["CMD", "bash", "-c", "</dev/tcp/${BOVEDA_API_IP:-127.0.0.1}/${BOVEDA_API_PUERTO:-8080}"]
       interval: 15s
       retries: 10
     logging: *bitacora
@@ -69,6 +70,7 @@ services:
       - api
     environment:
       WEB_PUERTO: ${BOVEDA_WEB_PUERTO:-8088}
+      API_HOST: ${BOVEDA_API_IP:-127.0.0.1}
       API_PUERTO: ${BOVEDA_API_PUERTO:-8080}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${BOVEDA_WEB_PUERTO:-8088}/"]

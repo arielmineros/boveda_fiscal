@@ -109,6 +109,32 @@ No abra ese puerto en el security group: no tiene HTTPS.
 
 Allí se agregan empresas con su llave y se define el horario de cada una.
 
+### Publicarla en un dominio con nginx-proxy
+
+Si el servidor ya tiene `nginxproxy/nginx-proxy` con `acme-companion`, apunte el dominio a la Elastic IP y vea en qué
+red está el proxy:
+
+```bash
+docker inspect -f '{{range $red, $v := .NetworkSettings.Networks}}{{$red}} {{end}}' nginx
+```
+
+Agregue a `.env` (con la red que salió) y vuelva a levantar:
+
+```
+COMPOSE_FILE=docker-compose.prod.yml:docker-compose.nginx-proxy.yml
+BOVEDA_DOMINIO=boveda.midominio.com
+BOVEDA_PROXY_RED=bridge
+BOVEDA_API_IP=172.17.0.1
+```
+
+```bash
+docker compose up --build -d
+```
+
+Con `COMPOSE_FILE` en `.env` ya no hace falta `-f`, y **no lo ponga** en los comandos de los otros pasos. La API deja de
+estar en `127.0.0.1`: en el paso 7 use `A=http://172.17.0.1:8080/api/admin`. No abra esos puertos en el security group.
+Desde ese momento cualquiera con el token de administración puede entrar desde internet: guárdelo como una contraseña.
+
 ## 9. Sincronización automática
 
 Cada empresa tiene su interruptor **Sincronizar automáticamente**, apagado al principio. `BOVEDA_PROGRAMACION_ACTIVA`

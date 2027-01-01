@@ -1,13 +1,13 @@
 server {
-    # solo desde la propia máquina; desde fuera, por túnel SSH
-    listen 127.0.0.1:${WEB_PUERTO};
+    # por defecto solo desde la propia máquina; ver docker-compose.nginx-proxy.yml para publicarla
+    listen ${WEB_ESCUCHA}:${WEB_PUERTO};
     root /usr/share/nginx/html;
 
     add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options nosniff always;
 
     location /api/admin/ {
-        proxy_pass http://127.0.0.1:${API_PUERTO};
+        proxy_pass http://${API_HOST}:${API_PUERTO};
     }
 
     location / {
