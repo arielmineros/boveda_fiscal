@@ -152,6 +152,19 @@ empieza de cero.
 
 Mientras corre, tiene el candado del cliente: no se puede sincronizar a la vez.
 
+## Web
+
+`docker-compose up --build -d` levanta también la web (carpeta `../web`, React) en http://127.0.0.1:8088. Se entra con
+`BOVEDA_ADMIN_TOKEN` y sirve para agregar empresas con su llave y definir el horario de cada una.
+
+- La llave escrita en la web se guarda cifrada con `BOVEDA_CLAVE_MAESTRA` y ninguna ruta la devuelve.
+- Lo que se edita en la web ya no lo pisa la configuración (`.env` o `clientes.yml`) al arrancar.
+- La programación solo sincroniza las empresas con **Sincronizar automáticamente** activado, y además necesita
+  `BOVEDA_PROGRAMACION_ACTIVA=true`.
+- No hay borrado de empresas: sus documentos se conservan.
+
+Rutas nuevas: `POST /api/admin/clientes`, `PUT /api/admin/clientes/{codigo}` y `GET /api/admin/estado`.
+
 ## Guardar en S3
 
 Con `BOVEDA_ALMACEN_TIPO=s3` los archivos van a un bucket con versiones y Object Lock. Cómo crearlo y conectarlo:

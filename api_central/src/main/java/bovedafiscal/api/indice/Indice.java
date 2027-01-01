@@ -36,13 +36,19 @@ public class Indice {
     public record ClienteRegistrado(
             long id, String codigo, String nombre, boolean activo, String urlBase, String llaveRef,
             String ventanaInicio, String ventanaFin, String zonaHoraria, BigDecimal ritmoMaximo, int tamanoLote,
-            String versionOdoo, String versionModulo) {
+            String versionOdoo, String versionModulo, byte[] llaveCifrada, boolean programada) {
+    }
+
+    /** Lo que se puede cambiar de una empresa desde la web. */
+    public record DatosCliente(String nombre, String url, java.time.LocalTime ventanaInicio,
+                               java.time.LocalTime ventanaFin, boolean programada) {
     }
 
     private static final String CLIENTE = """
             SELECT c.id, c.codigo, c.nombre, c.activo, x.url_base, x.llave_ref,
                    to_char(x.ventana_inicio, 'HH24:MI') AS ventana_inicio, to_char(x.ventana_fin, 'HH24:MI') AS ventana_fin,
-                   x.zona_horaria, x.ritmo_maximo, x.tamano_lote, x.version_odoo, x.version_modulo
+                   x.zona_horaria, x.ritmo_maximo, x.tamano_lote, x.version_odoo, x.version_modulo,
+                   x.llave_cifrada, x.programada
               FROM cliente c JOIN cliente_conexion x ON x.cliente_id = c.id
             """;
 
@@ -50,7 +56,8 @@ public class Indice {
             rs.getLong("id"), rs.getString("codigo"), rs.getString("nombre"), rs.getBoolean("activo"),
             rs.getString("url_base"), rs.getString("llave_ref"), rs.getString("ventana_inicio"),
             rs.getString("ventana_fin"), rs.getString("zona_horaria"), rs.getBigDecimal("ritmo_maximo"),
-            rs.getInt("tamano_lote"), rs.getString("version_odoo"), rs.getString("version_modulo"));
+            rs.getInt("tamano_lote"), rs.getString("version_odoo"), rs.getString("version_modulo"),
+            rs.getBytes("llave_cifrada"), rs.getBoolean("programada"));
 
     public Optional<ClienteRegistrado> cliente(String codigo) {
         return db.sql(CLIENTE + " WHERE c.codigo = ?").param(codigo).query(CLIENTE_MAPPER).optional();
@@ -60,8 +67,42 @@ public class Indice {
         return db.sql(CLIENTE + " ORDER BY c.codigo").query(CLIENTE_MAPPER).list();
     }
 
-    /** Crea o actualiza el cliente y su conexión con lo que dice la configuración. */
+    /** false si el código ya existe. */
+    public boolean crearDesdeWeb(String codigo, DatosCliente d, byte[] llaveCifrada) {
+        // una sola sentencia: o quedan las dos filas o ninguna
+        return db.sql("""
+                WITH nuevo AS (
+                    INSERT INTO cliente (codigo, nombre) VALUES (:codigo, :nombre)
+                    ON CONFLICT (codigo) DO NOTHING RETURNING id)
+                INSERT INTO cliente_conexion (cliente_id, url_base, llave_cifrada, ventana_inicio, ventana_fin,
+                                              programada, origen)
+                SELECT id, :url, :llave, :inicio, :fin, :programada, 'web' FROM nuevo
+                """).param("codigo", codigo).param("nombre", d.nombre()).param("url", d.url())
+                .param("llave", llaveCifrada).param("inicio", d.ventanaInicio()).param("fin", d.ventanaFin())
+                .param("programada", d.programada()).update() == 1;
+    }
+
+    /** {@code llaveCifrada} null = se conserva la que hay. */
+    public void editarDesdeWeb(long id, DatosCliente d, byte[] llaveCifrada) {
+        db.sql("""
+                WITH c AS (UPDATE cliente SET nombre = :nombre WHERE id = :id)
+                UPDATE cliente_conexion SET url_base = :url, ventana_inicio = :inicio, ventana_fin = :fin,
+                    programada = :programada, llave_cifrada = COALESCE(CAST(:llave AS bytea), llave_cifrada),
+                    origen = 'web', actualizado_en = now()
+                 WHERE cliente_id = :id
+                """).param("id", id).param("nombre", d.nombre()).param("url", d.url())
+                .param("inicio", d.ventanaInicio()).param("fin", d.ventanaFin()).param("programada", d.programada())
+                .param("llave", llaveCifrada, java.sql.Types.BINARY).update();
+    }
+
+    /**
+     * Crea o actualiza el cliente y su conexión con lo que dice la configuración. Si ya se editó en la web, no lo toca.
+     */
     public void registrar(BovedaProperties.Cliente c) {
+        if (db.sql("SELECT count(*) FROM cliente c JOIN cliente_conexion x ON x.cliente_id = c.id "
+                + "WHERE c.codigo = ? AND x.origen = 'web'").param(c.codigo()).query(Long.class).single() > 0) {
+            return;
+        }
         long id = db.sql("""
                 INSERT INTO cliente (codigo, nombre, nit, activo) VALUES (:codigo, :nombre, :nit, :activo)
                 ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, nit = EXCLUDED.nit, activo = EXCLUDED.activo
@@ -70,15 +111,15 @@ public class Indice {
                 .param("nit", c.nit()).param("activo", c.activo()).query(Long.class).single();
         db.sql("""
                 INSERT INTO cliente_conexion (cliente_id, url_base, llave_ref, ventana_inicio, ventana_fin, zona_horaria,
-                                              ritmo_maximo, tamano_lote)
-                VALUES (:id, :url, :llave, CAST(:inicio AS time), CAST(:fin AS time), :zona, :ritmo, :lote)
+                                              ritmo_maximo, tamano_lote, programada)
+                VALUES (:id, :url, :llave, CAST(:inicio AS time), CAST(:fin AS time), :zona, :ritmo, :lote, :programada)
                 ON CONFLICT (cliente_id) DO UPDATE SET url_base = EXCLUDED.url_base, llave_ref = EXCLUDED.llave_ref,
                     ventana_inicio = EXCLUDED.ventana_inicio, ventana_fin = EXCLUDED.ventana_fin,
                     zona_horaria = EXCLUDED.zona_horaria, ritmo_maximo = EXCLUDED.ritmo_maximo,
-                    tamano_lote = EXCLUDED.tamano_lote, actualizado_en = now()
+                    tamano_lote = EXCLUDED.tamano_lote, programada = EXCLUDED.programada, actualizado_en = now()
                 """).param("id", id).param("url", c.url()).param("llave", c.llaveRef())
                 .param("inicio", c.ventanaInicio()).param("fin", c.ventanaFin()).param("zona", c.zonaHoraria())
-                .param("ritmo", c.ritmo()).param("lote", c.lote()).update();
+                .param("ritmo", c.ritmo()).param("lote", c.lote()).param("programada", c.programada()).update();
     }
 
     public void anotarVersiones(long clienteId, String odoo, String modulo) {

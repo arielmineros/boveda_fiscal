@@ -15,6 +15,7 @@ sudo usermod -aG docker $USER      # cierre la sesión SSH y vuelva a entrar
 
 ```bash
 rsync -av --exclude target --exclude datos --exclude .env --exclude clientes.yml ./ ubuntu@IP:~/api_central/
+rsync -av --exclude node_modules --exclude dist ../web ubuntu@IP:~/
 ```
 
 ## 3. Configurar (en la EC2)
@@ -24,7 +25,7 @@ cd ~/api_central
 cp .env.prod.ejemplo .env && chmod 600 .env
 cp clientes.ejemplo.yml clientes.yml
 mkdir -p datos respaldos
-nano .env          # claves, llaves de Odoo y región del bucket
+nano .env          # claves (incluida BOVEDA_CLAVE_MAESTRA, con openssl rand -hex 24), llaves y región del bucket
 nano clientes.yml  # revise URL y códigos
 ```
 
@@ -78,15 +79,27 @@ pedir piloto  '{"modo":"verificar"}'
 
 En `biggest` la carga inicial está a medias: `verificar` reportará como pendiente casi todo, y es lo esperado.
 
-## 8. Dejarlo automático
+## 8. La web
 
-Cuando lo anterior esté bien, en `.env` ponga `BOVEDA_PROGRAMACION_ACTIVA=true` y aplique con
-`docker compose -f docker-compose.prod.yml up -d`.
+La web corre en el servidor, en `127.0.0.1:8088`, sin publicarse. Desde su PC abra un túnel y entre a
+http://127.0.0.1:8088 con el valor de `BOVEDA_ADMIN_TOKEN`:
 
-**Ojo:** esa noche empieza a continuar toda carga inicial pendiente (en `biggest`, unos 64 900 archivos), limitada a
-`BOVEDA_MAX_ARCHIVOS` por corrida. Con un límite mayor que 0, la programación lanza otra corrida a los 5 minutos hasta
-terminar, así que **el límite no frena la carga inicial**. Para no descargar `biggest`, agréguele `activo: false`
-en `clientes.yml` (tampoco podrá lanzarlo a mano), o no active la programación.
+```bash
+ssh -L 8088:127.0.0.1:8088 ubuntu@IP
+```
+
+Si la API de su PC sigue encendida, detenga su web o use otro puerto a la izquierda (`-L 9088:127.0.0.1:8088`).
+No abra ese puerto en el security group: no tiene HTTPS.
+
+Allí se agregan empresas con su llave y se define el horario de cada una.
+
+## 9. Sincronización automática
+
+Cada empresa tiene su interruptor **Sincronizar automáticamente**, apagado al principio. `BOVEDA_PROGRAMACION_ACTIVA`
+en `.env` es el interruptor general (`true` por defecto; con `false` nada corre solo).
+
+**Ojo:** al activarlo en una empresa con la carga inicial pendiente (`biggest`, unos 64 900 archivos), esa noche empieza
+a continuarla. `BOVEDA_MAX_ARCHIVOS` limita cada corrida, pero se lanza otra a los 5 minutos hasta terminar.
 
 ## Límites de esta versión
 

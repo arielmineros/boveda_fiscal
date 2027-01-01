@@ -43,13 +43,24 @@ services:
       BOVEDA_DB_USUARIO: boveda
       BOVEDA_ALMACEN_TIPO: s3
       BOVEDA_ALMACEN: /datos/almacen
-      BOVEDA_PROGRAMACION_ACTIVA: ${BOVEDA_PROGRAMACION_ACTIVA:-false}
+      BOVEDA_PROGRAMACION_ACTIVA: ${BOVEDA_PROGRAMACION_ACTIVA:-true}
       BOVEDA_SINCRONIZACION_MAXARCHIVOS: ${BOVEDA_MAX_ARCHIVOS:-0}
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/clientes.yml
     volumes:
       - ./clientes.yml:/config/clientes.yml:ro
       # solo lo lee el modo copiar, para subir lo que ya se descargó en otra máquina
       - ./datos:/datos:ro
+    logging: *bitacora
+
+  web:
+    build: ../web
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - api
+    environment:
+      WEB_PUERTO: ${BOVEDA_WEB_PUERTO:-8088}
+      API_PUERTO: ${BOVEDA_API_PUERTO:-8080}
     logging: *bitacora
 
   respaldo:

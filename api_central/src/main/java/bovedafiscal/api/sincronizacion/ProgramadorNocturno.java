@@ -45,7 +45,7 @@ public class ProgramadorNocturno {
 
     private void revisar(Indice.ClienteRegistrado cliente, Instant ahora) {
         Ventana ventana = Ventana.de(cliente.ventanaInicio(), cliente.ventanaFin(), cliente.zonaHoraria());
-        if (!cliente.activo() || !ventana.contiene(ahora) || servicio.enCurso(cliente.id())) {
+        if (!cliente.activo() || !cliente.programada() || !ventana.contiene(ahora) || servicio.enCurso(cliente.id())) {
             return;
         }
         if (indice.huboCorrida(cliente.id(), null, "FALLIDA", "programada", ahora.minus(PAUSA_TRAS_FALLO))) {

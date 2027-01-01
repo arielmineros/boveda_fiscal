@@ -44,5 +44,14 @@ services:
     volumes:
       - ./datos:/datos
 
+  web:
+    build: ../web
+    network_mode: host
+    depends_on:
+      - api
+    environment:
+      WEB_PUERTO: ${BOVEDA_WEB_PUERTO:-8088}
+      API_PUERTO: ${BOVEDA_API_PUERTO:-8080}
+
 volumes:
   indice:

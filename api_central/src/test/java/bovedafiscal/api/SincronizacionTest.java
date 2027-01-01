@@ -63,6 +63,7 @@ class SincronizacionTest {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("boveda.almacen.raiz", ALMACEN::toString);
         r.add("boveda.admin.token", () -> ADMIN);
+        r.add("boveda.admin.clave-maestra", () -> "clave-maestra-solo-para-las-pruebas-0123456789");
         r.add("boveda.programacion.activa", () -> "false");
         r.add("boveda.sincronizacion.reintentos", () -> "2");
         r.add("boveda.clientes[0].codigo", () -> "prueba");
@@ -375,7 +376,7 @@ class SincronizacionTest {
         indice.registrar(new BovedaProperties.Cliente("cerrado", "Fuera de horario", null, ODOO.url(),
                 "LLAVE_PRUEBA_IT", ahora.plusHours(2).withSecond(0).withNano(0).toString(),
                 ahora.plusHours(3).withSecond(0).withNano(0).toString(), "America/El_Salvador",
-                new java.math.BigDecimal("500"), 200, true));
+                new java.math.BigDecimal("500"), 200, true, false));
 
         Indice.Corrida corrida = servicio.lanzar("cerrado", Solicitud.de("inicial"), "programada", true);
         Indice.Corrida final_ = esperar(corrida.id());
@@ -735,6 +736,52 @@ class SincronizacionTest {
     private List<String> abiertas() {
         return db.sql("SELECT tipo || '|' || rol || '|' || origen FROM anomalia WHERE NOT resuelta")
                 .query(String.class).list();
+    }
+
+    @Test
+    void desdeLaWebSeAgregaUnaEmpresaSinQueLaLlaveVuelvaASalir() throws Exception {
+        agregar(1);
+        HttpClient http = HttpClient.newHttpClient();
+        String datos = "\"nombre\": \"Desde la web\", \"url\": \"%s\", \"ventana_inicio\": \"23:00\", "
+                + "\"ventana_fin\": \"04:00\", \"programada\": false";
+        String iguales = datos.formatted(ODOO.url());
+        try {
+            String alta = "{\"codigo\": \"web1\", \"llave\": \"" + ModuloFalso.LLAVE + "\", " + iguales + "}";
+            assertThat(pedir(http, "POST", "/api/admin/clientes", null, alta).statusCode()).isEqualTo(401);
+            assertThat(pedir(http, "POST", "/api/admin/clientes", ADMIN, alta).statusCode()).isEqualTo(201);
+            assertThat(pedir(http, "POST", "/api/admin/clientes", ADMIN, alta).statusCode()).isEqualTo(409);
+
+            String lista = pedir(http, "GET", "/api/admin/clientes", ADMIN, null).body();
+            assertThat(lista).contains("\"web1\"", "\"ventana_inicio\":\"23:00\"", "\"tiene_llave\":true")
+                    .doesNotContain(ModuloFalso.LLAVE);
+            assertThat(db.sql("SELECT llave_cifrada FROM cliente_conexion x JOIN cliente c ON c.id = x.cliente_id "
+                    + "WHERE c.codigo = 'web1'").query(byte[].class).single())
+                    .asString(java.nio.charset.StandardCharsets.ISO_8859_1).doesNotContain(ModuloFalso.LLAVE);
+
+            // la llave guardada sirve para hablar con Odoo
+            Indice.Corrida corrida = servicio.lanzar("web1", Solicitud.de("inicial"), "manual", false);
+            assertThat(esperar(corrida.id()).estado()).isEqualTo("TERMINADA");
+
+            // editar sin llave la conserva, pero no si cambia la dirección
+            assertThat(pedir(http, "PUT", "/api/admin/clientes/web1", ADMIN, "{" + iguales + "}").statusCode())
+                    .isEqualTo(204);
+            assertThat(pedir(http, "PUT", "/api/admin/clientes/web1", ADMIN,
+                    "{" + datos.formatted("https://otro.example.com") + "}").statusCode()).isEqualTo(400);
+            assertThat(pedir(http, "PUT", "/api/admin/clientes/web1", ADMIN,
+                    "{" + datos.formatted("http://otro.example.com") + ", \"llave\": \"x\"}").statusCode())
+                    .isEqualTo(400);
+
+            // el archivo de configuración no pisa lo que se editó en la web
+            indice.registrar(new BovedaProperties.Cliente("web1", "Del archivo", null, "https://archivo.example.com",
+                    "OTRA", "01:00", "02:00", "America/El_Salvador", new java.math.BigDecimal("3"), 200, true, true));
+            assertThat(indice.cliente("web1").orElseThrow().nombre()).isEqualTo("Desde la web");
+        } finally {
+            db.sql("TRUNCATE copia_s3, documento_relacion, diferencia, anomalia, documento_estado_hist, archivo, "
+                    + "documento, checkpoint, corrida RESTART IDENTITY").update();
+            db.sql("DELETE FROM cliente_conexion WHERE cliente_id IN (SELECT id FROM cliente WHERE codigo = 'web1')")
+                    .update();
+            db.sql("DELETE FROM cliente WHERE codigo = 'web1'").update();
+        }
     }
 
     private HttpResponse<String> pedir(HttpClient http, String metodo, String ruta, String token, String cuerpo)

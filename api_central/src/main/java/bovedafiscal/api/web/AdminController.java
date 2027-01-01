@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import bovedafiscal.api.config.BovedaProperties;
 import bovedafiscal.api.indice.Indice;
 import bovedafiscal.api.sincronizacion.ErrorDeSolicitud;
 import bovedafiscal.api.sincronizacion.SincronizacionService;
@@ -27,11 +29,22 @@ public class AdminController {
     private final Indice indice;
     private final SincronizacionService servicio;
     private final JsonMapper json;
+    private final BovedaProperties props;
+    private final Environment entorno;
 
-    public AdminController(Indice indice, SincronizacionService servicio, JsonMapper json) {
+    public AdminController(Indice indice, SincronizacionService servicio, JsonMapper json,
+                           BovedaProperties props, Environment entorno) {
+        this.props = props;
+        this.entorno = entorno;
         this.indice = indice;
         this.servicio = servicio;
         this.json = json;
+    }
+
+    /** Lo que la web necesita saber de la instalación. */
+    @GetMapping("/estado")
+    public Map<String, Object> estado() {
+        return Map.of("programacion_activa", props.programacion().activa());
     }
 
     @GetMapping("/clientes")
@@ -46,6 +59,12 @@ public class AdminController {
             vista.put("version_modulo", c.versionModulo());
             vista.put("ventana", c.ventanaInicio() + "-" + c.ventanaFin() + " " + c.zonaHoraria());
             vista.put("ritmo_maximo", c.ritmoMaximo());
+            vista.put("ventana_inicio", c.ventanaInicio());
+            vista.put("ventana_fin", c.ventanaFin());
+            vista.put("zona_horaria", c.zonaHoraria());
+            vista.put("programada", c.programada());
+            vista.put("tiene_llave", c.llaveCifrada() != null
+                    || c.llaveRef() != null && !entorno.getProperty(c.llaveRef(), "").isBlank());
             vista.put("en_curso", servicio.enCurso(c.id()));
             vista.put("checkpoint", indice.checkpoint(c.id()).orElse(null));
             vista.put("indice", indice.resumen(c.id()));

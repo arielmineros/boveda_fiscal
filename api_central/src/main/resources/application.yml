@@ -38,6 +38,8 @@ boveda:
       endpoint: ${BOVEDA_S3_ENDPOINT:}
   admin:
     token: ${BOVEDA_ADMIN_TOKEN:}
+    # cifra las llaves que se escriben en la web; 32 caracteres o más
+    clave-maestra: ${BOVEDA_CLAVE_MAESTRA:}
   sincronizacion:
     # 0 = sin límite; una corrida manual puede pedir otro con max_archivos
     max-archivos: 0

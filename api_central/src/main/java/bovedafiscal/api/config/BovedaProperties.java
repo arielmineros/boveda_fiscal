@@ -53,7 +53,7 @@ public record BovedaProperties(
     }
 
     /** @param token el que exigen las rutas /api/admin; vacío = cerradas */
-    public record Admin(@DefaultValue("") String token) {
+    public record Admin(@DefaultValue("") String token, @DefaultValue("") String claveMaestra) {
     }
 
     /**
@@ -103,6 +103,7 @@ public record BovedaProperties(
             @DefaultValue("America/El_Salvador") String zonaHoraria,
             @DefaultValue("3") BigDecimal ritmo,
             @DefaultValue("200") int lote,
-            @DefaultValue("true") boolean activo) {
+            @DefaultValue("true") boolean activo,
+            @DefaultValue("false") boolean programada) {
     }
 }

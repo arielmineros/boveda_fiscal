@@ -9,7 +9,7 @@ boveda:
   sincronizacion:
     max-archivos: ${BOVEDA_MAX_ARCHIVOS:20}
   programacion:
-    activa: false
+    activa: ${BOVEDA_PROGRAMACION_ACTIVA:false}
   pruebas:
     sincronizar-al-iniciar: ${BOVEDA_SINCRONIZAR_AL_INICIAR:true}
   clientes:

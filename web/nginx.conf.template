@@ -1,0 +1,16 @@
+server {
+    # solo desde la propia máquina; desde fuera, por túnel SSH
+    listen 127.0.0.1:${WEB_PUERTO};
+    root /usr/share/nginx/html;
+
+    add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+
+    location /api/admin/ {
+        proxy_pass http://127.0.0.1:${API_PUERTO};
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

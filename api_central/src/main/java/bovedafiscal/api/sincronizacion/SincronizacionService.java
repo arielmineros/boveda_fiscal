@@ -24,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import bovedafiscal.api.almacen.AlmacenDisco;
 import bovedafiscal.api.almacen.AlmacenDocumentos;
 import bovedafiscal.api.config.BovedaProperties;
+import bovedafiscal.api.config.CifradoLlaves;
 import bovedafiscal.api.indice.Indice;
 import bovedafiscal.api.modulo.ClienteModulo;
 import jakarta.annotation.PreDestroy;
@@ -51,6 +52,7 @@ public class SincronizacionService {
     private final Indice indice;
     private final DataSource datos;
     private final Environment entorno;
+    private final CifradoLlaves cifrado;
     private final HttpClient http;
     private final BovedaProperties.Sincronizacion conf;
     private final Sincronizador.Dependencias dependencias;
@@ -58,7 +60,9 @@ public class SincronizacionService {
     private final Map<Long, Ejecucion> enCurso = new ConcurrentHashMap<>();
 
     public SincronizacionService(Indice indice, AlmacenDocumentos almacen, TransactionTemplate tx, JsonMapper json,
-                                 DataSource datos, Environment entorno, HttpClient http, BovedaProperties props) {
+                                 DataSource datos, Environment entorno, HttpClient http, BovedaProperties props,
+                                 CifradoLlaves cifrado) {
+        this.cifrado = cifrado;
         this.indice = indice;
         this.datos = datos;
         this.entorno = entorno;
@@ -236,8 +240,11 @@ public class SincronizacionService {
                 "Ya hay una sincronización en curso para " + cliente.codigo()));
     }
 
-    /** La llave vive en una variable de entorno (más adelante, en Secrets Manager); la base solo tiene su nombre. */
+    /** La escrita en la web, cifrada en la base; si no hay, la de la variable de entorno que nombra llave_ref. */
     private String llave(Indice.ClienteRegistrado cliente) {
+        if (cliente.llaveCifrada() != null) {
+            return cifrado.descifrar(cliente.codigo(), cliente.llaveCifrada());
+        }
         String llave = cliente.llaveRef() == null ? null : entorno.getProperty(cliente.llaveRef());
         if (llave == null || llave.isBlank()) {
             throw ErrorDeSolicitud.invalida("No hay llave de API para " + cliente.codigo() + ": defina la variable "

@@ -24,3 +24,7 @@ __pycache__/
 
 # Copia suelta de otro proyecto (es un ZIP)
 root@ec2-*
+
+# Web
+node_modules/
+dist/
