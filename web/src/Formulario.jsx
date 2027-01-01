@@ -35,8 +35,12 @@ export default function Formulario({ token, empresa, alCancelar, alGuardar }) {
   }
 
   return (
-    <form className="tarjeta" onSubmit={guardar}>
-      <h2>{empresa ? `Editar ${empresa.nombre}` : 'Agregar empresa'}</h2>
+    <form className="tarjeta formulario-empresa" onSubmit={guardar}>
+      <div className="formulario-cabecera">
+        <p className="sobrelinea">{empresa ? 'CONFIGURACIÓN' : 'NUEVA CONEXIÓN'}</p>
+        <h2>{empresa ? `Editar ${empresa.nombre}` : 'Agregar empresa'}</h2>
+        <p className="texto-secundario">Completa los datos para configurar la conexión y su sincronización.</p>
+      </div>
 
       {!empresa && (
         <label>
@@ -86,8 +90,8 @@ export default function Formulario({ token, empresa, alCancelar, alGuardar }) {
       </fieldset>
 
       {error && <p className="error">{error}</p>}
-      <div className="botones">
-        <button disabled={guardando}>Guardar</button>
+      <div className="botones acciones-formulario">
+        <button className="boton-principal" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
         <button type="button" className="secundario" onClick={alCancelar}>Cancelar</button>
       </div>
     </form>

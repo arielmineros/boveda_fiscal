@@ -95,11 +95,21 @@ export default function Documentos({ token, empresa, alVolver }) {
   const irA = (pagina) => setConsulta({ ...consulta, pagina })
 
   return (
-    <>
-      <button className="secundario" onClick={alVolver}>← Empresas</button>
-      <h2>Documentos de {empresa.nombre}</h2>
+    <div className="vista-documentos">
+      <button className="volver" onClick={alVolver}><span aria-hidden="true">←</span> Empresas</button>
+      <div className="encabezado-pagina encabezado-documentos">
+        <div>
+          <p className="sobrelinea">ARCHIVO FISCAL</p>
+          <h1>Documentos</h1>
+          <p className="texto-secundario">Consulta y descarga los documentos de <strong>{empresa.nombre}</strong>.</p>
+        </div>
+      </div>
 
-      <form className="tarjeta" onSubmit={buscar}>
+      <form className="tarjeta filtros-documentos" onSubmit={buscar}>
+        <div className="titulo-seccion titulo-filtros">
+          <h2>Buscar documentos</h2>
+          <span>Filtra por identificador o fecha de emisión</span>
+        </div>
         <label>
           Número de control
           <input {...campo('numero_control')} placeholder="733" />
@@ -124,15 +134,15 @@ export default function Documentos({ token, empresa, alVolver }) {
         </div>
       </form>
 
-      {error && <p className="error">{error}</p>}
-      {!documentos && !error && <p>Cargando…</p>}
-      {documentos?.length === 0 && <p>No hay documentos con esa búsqueda.</p>}
+      {error && <p className="error aviso-error" role="alert">{error}</p>}
+      {!documentos && !error && <p className="estado-lista" role="status">Cargando documentos…</p>}
+      {documentos?.length === 0 && <p className="estado-lista">No hay documentos con esa búsqueda.</p>}
       {documentos?.map((d) => (
         <section className="tarjeta documento" key={d.id}>
           <strong>{d.numero_control ?? d.codigo_generacion}</strong>
           <p>
             {d.fecha_emision} · {d.receptor_nombre} · {d.monto_total} {d.moneda}
-            {d.estado === 'INVALIDADO' && <span className="error"> · Invalidado</span>}
+            {d.estado === 'INVALIDADO' && <span className="estado-invalidado"> · Invalidado</span>}
           </p>
           {archivosDe(d)}
         </section>
@@ -151,6 +161,6 @@ export default function Documentos({ token, empresa, alVolver }) {
           Siguiente
         </button>
       </div>
-    </>
+    </div>
   )
 }
