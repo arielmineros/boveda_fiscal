@@ -11,17 +11,33 @@ sudo apt update && sudo apt install -y docker.io docker-compose-v2
 sudo usermod -aG docker $USER      # cierre la sesión SSH y vuelva a entrar
 ```
 
-## 2. Subir el código (desde su PC, dentro de `api_central/`)
+En una instancia de 2 GB, agregue memoria de intercambio: compilar la API y la web a la vez puede agotarla.
 
 ```bash
-rsync -av --exclude target --exclude datos --exclude .env --exclude clientes.yml ./ ubuntu@IP:~/api_central/
-rsync -av --exclude node_modules --exclude dist ../web ubuntu@IP:~/
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+## 2. Bajar el código (en la EC2)
+
+El repositorio es privado: cree una llave de solo lectura para este servidor.
+
+```bash
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub
+```
+
+Agregue esa línea en GitHub, en el repositorio: **Settings > Deploy keys > Add deploy key**, sin permiso de escritura.
+
+```bash
+git clone git@github.com:arielmineros/boveda_fiscal.git
 ```
 
 ## 3. Configurar (en la EC2)
 
 ```bash
-cd ~/api_central
+cd ~/boveda_fiscal/api_central
 cp .env.prod.ejemplo .env && chmod 600 .env
 cp clientes.ejemplo.yml clientes.yml
 mkdir -p datos respaldos
@@ -39,7 +55,7 @@ Así no se vuelve a descargar lo que ya tiene. En su PC, dentro de `api_central/
 
 ```bash
 docker-compose exec -T db pg_dump -U boveda -Fc boveda > datos/respaldo/indice_para_ec2.dump
-rsync -av datos/almacen datos/respaldo/indice_para_ec2.dump ubuntu@IP:~/api_central/datos/
+rsync -av datos/almacen datos/respaldo/indice_para_ec2.dump ubuntu@IP:~/boveda_fiscal/api_central/datos/
 ```
 
 En la EC2, **antes** de arrancar la API por primera vez:
@@ -100,6 +116,16 @@ en `.env` es el interruptor general (`true` por defecto; con `false` nada corre 
 
 **Ojo:** al activarlo en una empresa con la carga inicial pendiente (`biggest`, unos 64 900 archivos), esa noche empieza
 a continuarla. `BOVEDA_MAX_ARCHIVOS` limita cada corrida, pero se lanza otra a los 5 minutos hasta terminar.
+
+## 10. Actualizar
+
+```bash
+cd ~/boveda_fiscal && git pull
+cd api_central && docker compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.prod.yml ps     # api, db y web deben quedar "healthy"
+```
+
+`.env`, `clientes.yml`, `datos/` y `respaldos/` no están en git: `git pull` no los toca.
 
 ## Límites de esta versión
 

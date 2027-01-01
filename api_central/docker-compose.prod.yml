@@ -36,6 +36,10 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
+      # sin estas, compose se detiene con un mensaje en vez de arrancar a medias
+      BOVEDA_ADMIN_TOKEN: ${BOVEDA_ADMIN_TOKEN:?defina BOVEDA_ADMIN_TOKEN en .env}
+      BOVEDA_CLAVE_MAESTRA: ${BOVEDA_CLAVE_MAESTRA:?defina BOVEDA_CLAVE_MAESTRA en .env}
+      BOVEDA_S3_BUCKET: ${BOVEDA_S3_BUCKET:?defina BOVEDA_S3_BUCKET en .env}
       # solo desde el propio servidor; para administrar, un túnel SSH
       SERVER_ADDRESS: 127.0.0.1
       SERVER_PORT: ${BOVEDA_API_PUERTO:-8080}
@@ -50,6 +54,11 @@ services:
       - ./clientes.yml:/config/clientes.yml:ro
       # solo lo lee el modo copiar, para subir lo que ya se descargó en otra máquina
       - ./datos:/datos:ro
+    healthcheck:
+      # la imagen no trae curl: basta con que el puerto acepte conexiones
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/${BOVEDA_API_PUERTO:-8080}"]
+      interval: 15s
+      retries: 10
     logging: *bitacora
 
   web:
@@ -61,6 +70,10 @@ services:
     environment:
       WEB_PUERTO: ${BOVEDA_WEB_PUERTO:-8088}
       API_PUERTO: ${BOVEDA_API_PUERTO:-8080}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${BOVEDA_WEB_PUERTO:-8088}/"]
+      interval: 15s
+      retries: 5
     logging: *bitacora
 
   respaldo:
