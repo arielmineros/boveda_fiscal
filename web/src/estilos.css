@@ -24,3 +24,7 @@ button:disabled { opacity: .6; }
 .documento strong { overflow-wrap: anywhere; }
 .archivos { display: flex; flex-wrap: wrap; gap: .5rem; }
 .paginas { align-items: center; margin-top: 1rem; }
+.archivos + .archivos { margin-top: .5rem; }
+.archivos { align-items: center; }
+.grupo { min-width: 6.5rem; font-size: .9rem; }
+.todos { margin-top: .75rem; }

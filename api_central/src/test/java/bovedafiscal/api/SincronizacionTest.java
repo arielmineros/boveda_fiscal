@@ -706,6 +706,16 @@ class SincronizacionTest {
         assertThat(pagina2).contains(docs.get(0).codigo).doesNotContain(docs.get(1).codigo);
         assertThat(pedir(http, "GET", base + "documentos?desde=2027-01-01", ADMIN, null).body()).isEqualTo("[]");
 
+        // por un pedazo del número de control, en minúsculas y sin guiones
+        String control = db.sql("SELECT numero_control FROM documento WHERE codigo_generacion = ?")
+                .param(docs.get(0).codigo).query(String.class).single();
+        String pedazo = control.substring(control.length() - 8).replace("-", "").toLowerCase();
+        assertThat(pedir(http, "GET", base + "documentos?numero_control=" + pedazo, ADMIN, null).body())
+                .contains(control);
+        assertThat(pedir(http, "GET", base + "documentos?numero_control=no-existe", ADMIN, null).body())
+                .isEqualTo("[]");
+        assertThat(pedir(http, "GET", base + "documentos?numero_control=%25", ADMIN, null).body()).isEqualTo("[]");
+
         for (Map<String, Object> fila : db.sql("SELECT id, ruta FROM archivo").query().listOfRows()) {
             String ruta = (String) fila.get("ruta");
             HttpResponse<String> archivo = pedir(http, "GET", base + "archivos/" + fila.get("id"), ADMIN, null);

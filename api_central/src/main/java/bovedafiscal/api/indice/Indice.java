@@ -481,7 +481,9 @@ public class Indice {
                   FROM documento
                  WHERE cliente_id = :c AND (CAST(:codigo AS text) IS NULL OR upper(codigo_generacion) = upper(:codigo)
                                             OR codigo_invalidacion = upper(:codigo))
-                   AND (CAST(:control AS text) IS NULL OR numero_control = :control)
+                   -- basta un pedazo del número, con o sin guiones
+                   AND (CAST(:control AS text) IS NULL
+                        OR strpos(replace(upper(numero_control), '-', ''), replace(upper(:control), '-', '')) > 0)
                    AND (CAST(:desde AS date) IS NULL OR fecha_emision >= CAST(:desde AS date))
                    AND (CAST(:hasta AS date) IS NULL OR fecha_emision <= CAST(:hasta AS date))
                  ORDER BY id DESC LIMIT :limite OFFSET :saltar

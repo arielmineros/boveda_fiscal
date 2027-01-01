@@ -73,7 +73,7 @@ curl -H "$T" -X POST -H 'Content-Type: application/json' \
      -d '{"modo": "inicial", "max_archivos": 50}' $A/clientes/piloto/sincronizaciones
 curl -H "$T" $A/sincronizaciones/3                            # avance, contadores y anomalías
 curl -H "$T" -X POST $A/sincronizaciones/3/pausar             # y /reanudar
-curl -H "$T" "$A/clientes/piloto/documentos?numero_control=DTE-01-..."   # buscar, con sus archivos
+curl -H "$T" "$A/clientes/piloto/documentos?numero_control=733"        # basta un pedazo del número, con o sin guiones
 curl -H "$T" "$A/clientes/piloto/documentos?desde=2026-11-01&hasta=2026-11-30&pagina=1&limite=50"
 curl -H "$T" -OJ $A/clientes/piloto/archivos/123              # descargar un archivo (id de la búsqueda)
 curl -H "$T" $A/estado                                        # almacen: disco o s3://bucket

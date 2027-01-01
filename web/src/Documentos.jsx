@@ -3,12 +3,11 @@ import { descargar, pedir } from './api.js'
 
 const POR_PAGINA = 20
 const SIN_FILTROS = { numero_control: '', codigo_generacion: '', desde: '', hasta: '' }
-const NOMBRES = {
-  dte_json: 'JSON',
-  dte_pdf: 'PDF',
-  invalidacion_json: 'JSON invalidación',
-  invalidacion_pdf: 'PDF invalidación'
-}
+// un invalidado tiene dos juegos de archivos: el documento original y su invalidación
+const GRUPOS = [
+  { nombre: 'Original', roles: ['dte_json', 'dte_pdf'] },
+  { nombre: 'Invalidación', roles: ['invalidacion_json', 'invalidacion_pdf'] }
+]
 
 export default function Documentos({ token, empresa, alVolver }) {
   const [filtros, setFiltros] = useState(SIN_FILTROS)
@@ -48,8 +47,48 @@ export default function Documentos({ token, empresa, alVolver }) {
     try {
       await descargar(token, `${base}/archivos/${archivo.id}`, archivo.ruta.split('/').pop())
       setError('')
+      return true
     } catch (e) {
       setError(e.message)
+      return false
+    }
+  }
+
+  function botones(archivos) {
+    return archivos.map((a) => (
+      <button className="secundario" key={a.id} onClick={() => bajar(a)}>
+        {a.rol.endsWith('pdf') ? 'PDF' : 'JSON'}
+        {!a.vigente && ` (versión ${a.version})`}
+      </button>
+    ))
+  }
+
+  function archivosDe(documento) {
+    const invalidado =
+      documento.estado === 'INVALIDADO' || documento.archivos.some((a) => a.rol.startsWith('invalidacion'))
+    if (!invalidado) return <div className="archivos">{botones(documento.archivos)}</div>
+    return (
+      <>
+        {GRUPOS.map(({ nombre, roles }) => {
+          const delGrupo = documento.archivos.filter((a) => roles.includes(a.rol))
+          return (
+            <div className="archivos" key={nombre}>
+              <span className="grupo">{nombre}</span>
+              {delGrupo.length ? botones(delGrupo) : <small>No está guardado</small>}
+            </div>
+          )
+        })}
+        {documento.archivos.length > 1 && (
+          <button className="todos" onClick={() => bajarTodos(documento.archivos)}>Descargar todo</button>
+        )}
+      </>
+    )
+  }
+
+  // de uno en uno: la API entrega un archivo por petición
+  async function bajarTodos(archivos) {
+    for (const archivo of archivos) {
+      if (!(await bajar(archivo))) return
     }
   }
 
@@ -63,7 +102,8 @@ export default function Documentos({ token, empresa, alVolver }) {
       <form className="tarjeta" onSubmit={buscar}>
         <label>
           Número de control
-          <input {...campo('numero_control')} placeholder="DTE-01-..." />
+          <input {...campo('numero_control')} placeholder="733" />
+          <small>Basta una parte del número, con o sin guiones.</small>
         </label>
         <label>
           Código de generación
@@ -94,14 +134,7 @@ export default function Documentos({ token, empresa, alVolver }) {
             {d.fecha_emision} · {d.receptor_nombre} · {d.monto_total} {d.moneda}
             {d.estado === 'INVALIDADO' && <span className="error"> · Invalidado</span>}
           </p>
-          <div className="archivos">
-            {d.archivos.map((a) => (
-              <button className="secundario" key={a.id} onClick={() => bajar(a)}>
-                {NOMBRES[a.rol] ?? a.rol}
-                {!a.vigente && ` (versión ${a.version})`}
-              </button>
-            ))}
-          </div>
+          {archivosDe(d)}
         </section>
       ))}
 
