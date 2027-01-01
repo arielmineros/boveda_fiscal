@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { pedir } from './api.js'
 import Documentos from './Documentos.jsx'
 import Formulario from './Formulario.jsx'
+import Sincronizar from './Sincronizar.jsx'
 
 // se borra al cerrar la pestaña
 const CLAVE = 'boveda-token'
@@ -12,6 +13,7 @@ export default function App() {
   const [programacionActiva, setProgramacionActiva] = useState(true)
   const [editando, setEditando] = useState(null) // null, 'nueva' o una empresa
   const [viendo, setViendo] = useState(null) // la empresa cuyos documentos se consultan
+  const [sincronizando, setSincronizando] = useState(null) // código de la empresa
   const [almacen, setAlmacen] = useState('')
   const [error, setError] = useState('')
 
@@ -21,6 +23,7 @@ export default function App() {
     setEmpresas(null)
     setEditando(null)
     setViendo(null)
+    setSincronizando(null)
   }, [])
 
   const cargar = useCallback(async () => {
@@ -84,6 +87,7 @@ export default function App() {
     )
   }
 
+  const empresaSincronizando = empresas?.find((empresa) => empresa.codigo === sincronizando)
   const empresasProgramadas = empresas?.filter((empresa) => empresa.programada).length ?? 0
 
   return (
@@ -122,7 +126,14 @@ export default function App() {
           </p>
         )}
 
-        {viendo ? (
+        {empresaSincronizando ? (
+          <Sincronizar
+            token={token}
+            empresa={empresaSincronizando}
+            alVolver={() => setSincronizando(null)}
+            alTerminar={cargar}
+          />
+        ) : viendo ? (
           <Documentos token={token} empresa={viendo} alVolver={() => setViendo(null)} />
         ) : editando ? (
           <Formulario
@@ -199,6 +210,7 @@ export default function App() {
                   </div>
                   <div className="botones acciones-empresa">
                     <button onClick={() => setViendo(e)}>Ver documentos <span aria-hidden="true">→</span></button>
+                    <button className="secundario" onClick={() => setSincronizando(e.codigo)}>Sincronizar</button>
                     <button className="secundario" onClick={() => setEditando(e)}>Editar</button>
                   </div>
                 </section>

@@ -168,6 +168,8 @@ documentos. Arriba indica si es la instalación de pruebas (disco) o la de produ
 - Lo que se edita en la web ya no lo pisa la configuración (`.env` o `clientes.yml`) al arrancar.
 - La programación solo sincroniza las empresas con **Sincronizar automáticamente** activado, y además necesita
   `BOVEDA_PROGRAMACION_ACTIVA=true`.
+- **Sincronizar** trae a mano la cantidad de archivos que se pida, de lo más antiguo que falte. La automática sigue desde
+  ahí y no vuelve a descargarlos.
 - No hay borrado de empresas: sus documentos se conservan.
 
 Rutas nuevas: `POST /api/admin/clientes`, `PUT /api/admin/clientes/{codigo}` y `GET /api/admin/estado`.
