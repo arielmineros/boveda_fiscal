@@ -181,7 +181,7 @@ export default function App() {
         ) : editando ? (
           <>
             <Formulario
-              key={editando.codigo ?? 'nueva'}
+              key={`datos-${editando.codigo ?? 'nueva'}`}
               token={token}
               empresa={editando === 'nueva' ? null : editando}
               alCancelar={() => setEditando(null)}
@@ -191,7 +191,7 @@ export default function App() {
               }}
             />
             {editando !== 'nueva' && (
-              <AccesoEmpresa key={editando.codigo} token={token} empresa={editando} alCambiar={cargar} />
+              <AccesoEmpresa key={`acceso-${editando.codigo}`} token={token} empresa={editando} alCambiar={cargar} />
             )}
           </>
         ) : (
