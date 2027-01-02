@@ -63,6 +63,7 @@ class SincronizacionTest {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("boveda.almacen.raiz", ALMACEN::toString);
         r.add("boveda.admin.token", () -> ADMIN);
+        r.add("boveda.admin.clave", () -> "clave-del-administrador");
         r.add("boveda.admin.clave-maestra", () -> "clave-maestra-solo-para-las-pruebas-0123456789");
         r.add("boveda.programacion.activa", () -> "false");
         r.add("boveda.sincronizacion.reintentos", () -> "2");
@@ -87,7 +88,7 @@ class SincronizacionTest {
 
     @BeforeEach
     void limpiar() throws IOException {
-        db.sql("TRUNCATE copia_s3, documento_relacion, diferencia, anomalia, documento_estado_hist, archivo, documento, checkpoint, corrida RESTART IDENTITY")
+        db.sql("TRUNCATE usuario_empresa, copia_s3, documento_relacion, diferencia, anomalia, documento_estado_hist, archivo, documento, checkpoint, corrida RESTART IDENTITY")
                 .update();
         ODOO.reiniciar();
         vaciarDisco();
@@ -728,6 +729,75 @@ class SincronizacionTest {
         assertThat(pedir(http, "GET", base + "archivos/999999", ADMIN, null).statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void sinSesionNoSePasaAunqueLaDireccionSeEscribaDistinto() throws Exception {
+        HttpClient http = HttpClient.newHttpClient();
+        for (String ruta : List.of("/api/admin/clientes", "/api/%61dmin/clientes", "/api;x/admin/clientes",
+                "/api/admin;x/clientes", "/api/empresa/documentos", "/api/%65mpresa/documentos")) {
+            assertThat(pedir(http, "GET", ruta, null, null).statusCode()).as(ruta).isIn(400, 401, 404);
+        }
+    }
+
+    @Test
+    void elUsuarioDeUnaEmpresaSoloConsultaSusDocumentos() throws Exception {
+        List<ModuloFalso.Doc> docs = agregar(1);
+        correr(Solicitud.de("inicial"));
+        HttpClient http = HttpClient.newHttpClient();
+        String acceso = "/api/admin/clientes/prueba/usuario";
+
+        assertThat(pedir(http, "PUT", acceso, ADMIN, "{\"usuario\":\"admin\",\"clave\":\"una-clave-larga\"}")
+                .statusCode()).isEqualTo(409);
+        assertThat(pedir(http, "PUT", acceso, ADMIN, "{\"usuario\":\"cliente\",\"clave\":\"corta\"}").statusCode())
+                .isEqualTo(400);
+        assertThat(pedir(http, "PUT", acceso, ADMIN, "{\"usuario\":\"Cliente\",\"clave\":\"una-clave-larga\"}")
+                .statusCode()).isEqualTo(204);
+
+        assertThat(pedir(http, "POST", "/api/sesion", null, "{\"usuario\":\"cliente\",\"clave\":\"otra-clave-mala\"}")
+                .statusCode()).isEqualTo(401);
+        String token = token(pedir(http, "POST", "/api/sesion", null,
+                "{\"usuario\":\"cliente\",\"clave\":\"una-clave-larga\"}"));
+        assertThat(pedir(http, "GET", "/api/empresa/documentos", token, null).body()).contains(docs.get(0).codigo);
+        long archivo = db.sql("SELECT min(id) FROM archivo").query(Long.class).single();
+        assertThat(pedir(http, "GET", "/api/empresa/archivos/" + archivo, token, null).statusCode()).isEqualTo(200);
+
+        for (String[] vedada : new String[][] {{"GET", "/api/admin/clientes"}, {"GET", "/api/admin/estado"},
+                {"GET", "/api/admin/clientes/prueba/documentos"}, {"POST", "/api/admin/clientes/prueba/sincronizaciones"},
+                {"PUT", "/api/admin/clientes/prueba"}, {"POST", "/api/admin/clientes"}, {"GET", "/api/%61dmin/estado"}}) {
+            assertThat(pedir(http, vedada[0], vedada[1], token, "{}").statusCode()).as(vedada[1]).isEqualTo(403);
+        }
+
+        // otra empresa no ve nada de la primera, ni pidiendo el archivo por su id
+        assertThat(pedir(http, "POST", "/api/admin/clientes", ADMIN, """
+                {"codigo":"otra","nombre":"Otra","url":"https://otra.invalid","llave":"x","ventana_inicio":"22:00",
+                 "ventana_fin":"05:00"}""").statusCode()).isIn(201, 409);
+        assertThat(pedir(http, "PUT", "/api/admin/clientes/otra/usuario", ADMIN,
+                "{\"usuario\":\"vecino\",\"clave\":\"una-clave-larga\"}").statusCode()).isEqualTo(204);
+        String vecino = token(pedir(http, "POST", "/api/sesion", null,
+                "{\"usuario\":\"vecino\",\"clave\":\"una-clave-larga\"}"));
+        assertThat(pedir(http, "GET", "/api/empresa/documentos", vecino, null).body()).isEqualTo("[]");
+        assertThat(pedir(http, "GET", "/api/empresa/archivos/" + archivo, vecino, null).statusCode()).isEqualTo(404);
+
+        // quitar el acceso cierra la sesión abierta
+        assertThat(pedir(http, "DELETE", acceso, ADMIN, null).statusCode()).isEqualTo(204);
+        assertThat(pedir(http, "GET", "/api/empresa/documentos", token, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void elAdministradorEntraConUsuarioYClave() throws Exception {
+        HttpClient http = HttpClient.newHttpClient();
+        String token = token(pedir(http, "POST", "/api/sesion", null,
+                "{\"usuario\":\"admin\",\"clave\":\"clave-del-administrador\"}"));
+        assertThat(pedir(http, "GET", "/api/admin/clientes", token, null).statusCode()).isEqualTo(200);
+        assertThat(pedir(http, "GET", "/api/empresa/documentos", token, null).statusCode()).isEqualTo(403);
+        assertThat(pedir(http, "DELETE", "/api/sesion", token, null).statusCode()).isEqualTo(204);
+        assertThat(pedir(http, "GET", "/api/admin/clientes", token, null).statusCode()).isEqualTo(401);
+    }
+
+    private static String token(HttpResponse<String> respuesta) {
+        assertThat(respuesta.statusCode()).isEqualTo(200);
+        return respuesta.body().replaceAll("(?s).*?\"token\":\"([^\"]+)\".*", "$1");
+    }
+
     // ------------------------------------------------------------------ ayudas
 
     List<ModuloFalso.Doc> agregar(int cuantos) {
@@ -812,7 +882,7 @@ class SincronizacionTest {
                     "OTRA", "01:00", "02:00", "America/El_Salvador", new java.math.BigDecimal("3"), 200, true, true));
             assertThat(indice.cliente("web1").orElseThrow().nombre()).isEqualTo("Desde la web");
         } finally {
-            db.sql("TRUNCATE copia_s3, documento_relacion, diferencia, anomalia, documento_estado_hist, archivo, "
+            db.sql("TRUNCATE usuario_empresa, copia_s3, documento_relacion, diferencia, anomalia, documento_estado_hist, archivo, "
                     + "documento, checkpoint, corrida RESTART IDENTITY").update();
             db.sql("DELETE FROM cliente_conexion WHERE cliente_id IN (SELECT id FROM cliente WHERE codigo = 'web1')")
                     .update();

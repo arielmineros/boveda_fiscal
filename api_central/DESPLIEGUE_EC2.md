@@ -98,7 +98,7 @@ En `biggest` la carga inicial está a medias: `verificar` reportará como pendie
 ## 8. La web
 
 La web corre en el servidor, en `127.0.0.1:8088`, sin publicarse. Desde su PC abra un túnel y entre a
-http://127.0.0.1:8088 con el valor de `BOVEDA_ADMIN_TOKEN`:
+http://127.0.0.1:8088 con `BOVEDA_ADMIN_USUARIO` y `BOVEDA_ADMIN_CLAVE`:
 
 ```bash
 ssh -L 8088:127.0.0.1:8088 ubuntu@IP

@@ -16,6 +16,18 @@ public class ErrorDeSolicitud extends RuntimeException {
         return new ErrorDeSolicitud(400, "solicitud_invalida", mensaje);
     }
 
+    public static ErrorDeSolicitud noAutorizado(String mensaje) {
+        return new ErrorDeSolicitud(401, "no_autorizado", mensaje);
+    }
+
+    public static ErrorDeSolicitud prohibido(String mensaje) {
+        return new ErrorDeSolicitud(403, "prohibido", mensaje);
+    }
+
+    public static ErrorDeSolicitud demasiadosIntentos(String mensaje) {
+        return new ErrorDeSolicitud(429, "demasiados_intentos", mensaje);
+    }
+
     public static ErrorDeSolicitud noEncontrado(String mensaje) {
         return new ErrorDeSolicitud(404, "no_encontrado", mensaje);
     }

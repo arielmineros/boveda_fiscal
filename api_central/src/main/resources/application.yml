@@ -38,6 +38,9 @@ boveda:
       endpoint: ${BOVEDA_S3_ENDPOINT:}
   admin:
     token: ${BOVEDA_ADMIN_TOKEN:}
+    # con estos entra el administrador a la web; la clave de 10 caracteres o más
+    usuario: ${BOVEDA_ADMIN_USUARIO:admin}
+    clave: ${BOVEDA_ADMIN_CLAVE:}
     # cifra las llaves que se escriben en la web; 32 caracteres o más
     clave-maestra: ${BOVEDA_CLAVE_MAESTRA:}
   sincronizacion:

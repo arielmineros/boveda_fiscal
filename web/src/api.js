@@ -1,6 +1,14 @@
+// las rutas de sesión y de empresa van tal cual; el resto es de administración
+const url = (ruta) => (/^\/(sesion|empresa)\b/.test(ruta) ? `/api${ruta}` : `/api/admin${ruta}`)
+
+const avisarSiVencio = (token, respuesta) => {
+  if (token && respuesta.status === 401) window.dispatchEvent(new Event('sesion-vencida'))
+}
+
 /** Baja un archivo con el token: un enlace directo no podría enviarlo. */
 export async function descargar(token, ruta, nombre) {
-  const respuesta = await fetch(`/api/admin${ruta}`, { headers: { Authorization: `Bearer ${token}` } })
+  const respuesta = await fetch(url(ruta), { headers: { Authorization: `Bearer ${token}` } })
+  avisarSiVencio(token, respuesta)
   if (!respuesta.ok) {
     const cuerpo = await respuesta.json().catch(() => null)
     throw new Error(cuerpo?.mensaje ?? `No se pudo descargar (HTTP ${respuesta.status})`)
@@ -13,10 +21,11 @@ export async function descargar(token, ruta, nombre) {
 }
 
 export async function pedir(token, ruta, opciones = {}) {
-  const respuesta = await fetch(`/api/admin${ruta}`, {
+  const respuesta = await fetch(url(ruta), {
     ...opciones,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    headers: { ...(token && { Authorization: `Bearer ${token}` }), 'Content-Type': 'application/json' }
   })
+  avisarSiVencio(token, respuesta)
   const texto = await respuesta.text()
   let cuerpo = null
   try {

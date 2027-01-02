@@ -39,6 +39,7 @@ services:
       # sin estas, compose se detiene con un mensaje en vez de arrancar a medias
       BOVEDA_ADMIN_TOKEN: ${BOVEDA_ADMIN_TOKEN:?defina BOVEDA_ADMIN_TOKEN en .env}
       BOVEDA_CLAVE_MAESTRA: ${BOVEDA_CLAVE_MAESTRA:?defina BOVEDA_CLAVE_MAESTRA en .env}
+      BOVEDA_ADMIN_CLAVE: ${BOVEDA_ADMIN_CLAVE:?defina BOVEDA_ADMIN_CLAVE en .env}
       BOVEDA_S3_BUCKET: ${BOVEDA_S3_BUCKET:?defina BOVEDA_S3_BUCKET en .env}
       # solo desde el propio servidor; para administrar, un túnel SSH
       # 172.17.0.1 (la IP de Docker en el servidor) si la web se publica con nginx-proxy

@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -311,6 +312,45 @@ public class Indice {
     public List<ArchivoIndice> archivos(long documentoId) {
         return db.sql("SELECT * FROM archivo WHERE documento_id = ? ORDER BY rol, version")
                 .param(documentoId).query(ARCHIVO_MAPPER).list();
+    }
+
+    // ------------------------------------------------------------------ usuarios de empresa
+
+    public record UsuarioEmpresa(long clienteId, String claveHash) {
+    }
+
+    /** Solo de empresas activas. */
+    public Optional<UsuarioEmpresa> usuarioEmpresa(String usuario) {
+        return db.sql("""
+                SELECT u.cliente_id, u.clave_hash FROM usuario_empresa u JOIN cliente c ON c.id = u.cliente_id
+                 WHERE u.usuario = ? AND c.activo
+                """).param(usuario).query((rs, n) -> new UsuarioEmpresa(rs.getLong(1), rs.getString(2))).optional();
+    }
+
+    public Optional<String> usuarioDe(long clienteId) {
+        return db.sql("SELECT usuario FROM usuario_empresa WHERE cliente_id = ?").param(clienteId)
+                .query(String.class).optional();
+    }
+
+    public String nombreCliente(long clienteId) {
+        return db.sql("SELECT nombre FROM cliente WHERE id = ?").param(clienteId).query(String.class).single();
+    }
+
+    /** false si otra empresa ya usa ese nombre. */
+    public boolean guardarUsuario(long clienteId, String usuario, String claveHash) {
+        try {
+            db.sql("""
+                    INSERT INTO usuario_empresa (cliente_id, usuario, clave_hash) VALUES (?, ?, ?)
+                    ON CONFLICT (cliente_id) DO UPDATE SET usuario = EXCLUDED.usuario, clave_hash = EXCLUDED.clave_hash
+                    """).params(clienteId, usuario, claveHash).update();
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    public void quitarUsuario(long clienteId) {
+        db.sql("DELETE FROM usuario_empresa WHERE cliente_id = ?").param(clienteId).update();
     }
 
     /** @param versionId la de S3 en ese bucket; null en disco o si todavía no se copió */

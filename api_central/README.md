@@ -161,7 +161,7 @@ Mientras corre, tiene el candado del cliente: no se puede sincronizar a la vez.
 ## Web
 
 `docker-compose up --build -d` levanta también la web (carpeta `../web`, React) en http://127.0.0.1:8088. Se entra con
-`BOVEDA_ADMIN_TOKEN` y sirve para agregar empresas con su llave, definir el horario de cada una y buscar y descargar sus
+`BOVEDA_ADMIN_USUARIO` y `BOVEDA_ADMIN_CLAVE` y sirve para agregar empresas con su llave, definir el horario de cada una y buscar y descargar sus
 documentos. Arriba indica si es la instalación de pruebas (disco) o la de producción (S3).
 
 - La llave escrita en la web se guarda cifrada con `BOVEDA_CLAVE_MAESTRA` y ninguna ruta la devuelve.
@@ -170,6 +170,8 @@ documentos. Arriba indica si es la instalación de pruebas (disco) o la de produ
   `BOVEDA_PROGRAMACION_ACTIVA=true`.
 - **Sincronizar** trae a mano la cantidad de archivos que se pida, de lo más antiguo que falte. La automática sigue desde
   ahí y no vuelve a descargarlos.
+- Cada empresa puede tener un usuario (se crea en **Editar**) que solo consulta y descarga sus documentos.
+- La sesión dura 8 horas y termina si se reinicia la API. Diez claves erradas bloquean ese usuario 5 minutos.
 - No hay borrado de empresas: sus documentos se conservan.
 
 Rutas nuevas: `POST /api/admin/clientes`, `PUT /api/admin/clientes/{codigo}` y `GET /api/admin/estado`.

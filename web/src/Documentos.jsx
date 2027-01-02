@@ -9,12 +9,11 @@ const GRUPOS = [
   { nombre: 'Invalidación', roles: ['invalidacion_json', 'invalidacion_pdf'] }
 ]
 
-export default function Documentos({ token, empresa, alVolver }) {
+export default function Documentos({ token, base, nombre, alVolver }) {
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [consulta, setConsulta] = useState({ ...SIN_FILTROS, pagina: 1 })
   const [documentos, setDocumentos] = useState(null)
   const [error, setError] = useState('')
-  const base = `/clientes/${empresa.codigo}`
 
   useEffect(() => {
     let vigente = true
@@ -96,12 +95,14 @@ export default function Documentos({ token, empresa, alVolver }) {
 
   return (
     <div className="vista-documentos">
-      <button className="volver" onClick={alVolver}><span aria-hidden="true">←</span> Empresas</button>
+      {alVolver && (
+        <button className="volver" onClick={alVolver}><span aria-hidden="true">←</span> Empresas</button>
+      )}
       <div className="encabezado-pagina encabezado-documentos">
         <div>
           <p className="sobrelinea">ARCHIVO FISCAL</p>
           <h1>Documentos</h1>
-          <p className="texto-secundario">Consulta y descarga los documentos de <strong>{empresa.nombre}</strong>.</p>
+          <p className="texto-secundario">Consulta y descarga los documentos de <strong>{nombre}</strong>.</p>
         </div>
       </div>
 

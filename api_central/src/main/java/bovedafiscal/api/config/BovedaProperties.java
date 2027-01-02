@@ -52,8 +52,12 @@ public record BovedaProperties(
             @DefaultValue("") String endpoint) {
     }
 
-    /** @param token el que exigen las rutas /api/admin; vacío = cerradas */
-    public record Admin(@DefaultValue("") String token, @DefaultValue("") String claveMaestra) {
+    /**
+     * @param token para usar /api/admin desde scripts; vacío = no sirve ningún token
+     * @param usuario y {@code clave} con los que el administrador entra a la web; sin clave no puede entrar
+     */
+    public record Admin(@DefaultValue("") String token, @DefaultValue("") String claveMaestra,
+                        @DefaultValue("admin") String usuario, @DefaultValue("") String clave) {
     }
 
     /**

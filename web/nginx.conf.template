@@ -6,7 +6,7 @@ server {
     add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options nosniff always;
 
-    location /api/admin/ {
+    location /api/ {
         proxy_pass http://${API_HOST}:${API_PUERTO};
     }
 

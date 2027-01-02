@@ -1,9 +1,6 @@
 package bovedafiscal.api.web;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.NoSuchFileException;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,11 +8,7 @@ import java.util.Map;
 
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,7 +26,7 @@ import bovedafiscal.api.sincronizacion.ErrorDeSolicitud;
 import bovedafiscal.api.sincronizacion.SincronizacionService;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Administración de la sincronización. Todas las rutas exigen {@code Authorization: Bearer <boveda.admin.token>}. */
+/** Administración de la sincronización. Solo para administradores; ver {@link Acceso}. */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
@@ -44,9 +37,12 @@ public class AdminController {
     private final BovedaProperties props;
     private final Environment entorno;
     private final AlmacenDocumentos almacen;
+    private final Consultas consultas;
 
     public AdminController(Indice indice, SincronizacionService servicio, JsonMapper json,
-                           BovedaProperties props, Environment entorno, AlmacenDocumentos almacen) {
+                           BovedaProperties props, Environment entorno, AlmacenDocumentos almacen,
+                           Consultas consultas) {
+        this.consultas = consultas;
         this.almacen = almacen;
         this.props = props;
         this.entorno = entorno;
@@ -80,6 +76,7 @@ public class AdminController {
             vista.put("programada", c.programada());
             vista.put("tiene_llave", c.llaveCifrada() != null
                     || c.llaveRef() != null && !entorno.getProperty(c.llaveRef(), "").isBlank());
+            vista.put("usuario", indice.usuarioDe(c.id()).orElse(null));
             vista.put("en_curso", servicio.enCurso(c.id()));
             vista.put("checkpoint", indice.checkpoint(c.id()).orElse(null));
             vista.put("indice", indice.resumen(c.id()));
@@ -102,11 +99,7 @@ public class AdminController {
                 .map(this::vistaCorta).toList();
     }
 
-    /**
-     * Busca en el índice por código de generación (también el del evento de invalidación) o número de control, con
-     * sus archivos y sus relaciones: {@code relaciones} son los documentos que cita su JSON y {@code relacionado_por}
-     * los que lo citan a él.
-     */
+    /** Busca en el índice; ver {@link Consultas#documentos}. */
     @GetMapping("/clientes/{codigo}/documentos")
     public List<Map<String, Object>> documentos(
             @PathVariable String codigo,
@@ -116,39 +109,15 @@ public class AdminController {
             @RequestParam(required = false) LocalDate hasta,
             @RequestParam(defaultValue = "1") int pagina,
             @RequestParam(defaultValue = "20") int limite) {
-        int porPagina = Math.clamp(limite, 1, 200);
-        return indice.buscarDocumentos(cliente(codigo).id(), vacioANull(codigoGeneracion), vacioANull(numeroControl),
-                        desde, hasta, porPagina, (long) (Math.max(pagina, 1) - 1) * porPagina).stream()
-                .map(documento -> {
-                    Map<String, Object> vista = new LinkedHashMap<>(documento);
-                    vista.put("archivos", indice.archivos(((Number) documento.get("id")).longValue()));
-                    vista.put("relaciones", indice.relacionesDe(((Number) documento.get("id")).longValue()));
-                    vista.put("relacionado_por", indice.relacionadoPor(cliente(codigo).id(),
-                            (String) documento.get("codigo_generacion")));
-                    return vista;
-                }).toList();
+        return consultas.documentos(cliente(codigo).id(), codigoGeneracion, numeroControl, desde, hasta, pagina,
+                limite);
     }
 
     /** El contenido de un archivo guardado; el {@code id} sale de {@code archivos} en la búsqueda de documentos. */
     @GetMapping("/clientes/{codigo}/archivos/{id}")
     public ResponseEntity<InputStreamResource> archivo(@PathVariable String codigo, @PathVariable long id)
             throws IOException {
-        Indice.ArchivoParaLeer archivo = indice.archivoParaLeer(cliente(codigo).id(), id, almacen.deposito())
-                .orElseThrow(() -> ErrorDeSolicitud.noEncontrado("Ese cliente no tiene un archivo con el id " + id));
-        InputStream contenido;
-        try {
-            contenido = almacen.abrir(archivo.ruta(), archivo.versionId());
-        } catch (FileNotFoundException | NoSuchFileException e) {
-            throw ErrorDeSolicitud.noEncontrado("Está en el índice pero no en el almacén: " + archivo.ruta());
-        }
-        String nombre = archivo.ruta().substring(archivo.ruta().lastIndexOf('/') + 1);
-        return ResponseEntity.ok()
-                .contentType(nombre.endsWith(".pdf") ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_JSON)
-                .contentLength(archivo.tamano())
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(nombre).build().toString())
-                .cacheControl(CacheControl.noStore())
-                .body(new InputStreamResource(contenido));
+        return consultas.archivo(cliente(codigo).id(), id);
     }
 
     @GetMapping("/sincronizaciones/{id}")
@@ -197,9 +166,5 @@ public class AdminController {
     private Indice.ClienteRegistrado cliente(String codigo) {
         return indice.cliente(codigo)
                 .orElseThrow(() -> ErrorDeSolicitud.noEncontrado("No hay un cliente con el código " + codigo));
-    }
-
-    private static String vacioANull(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.strip();
     }
 }

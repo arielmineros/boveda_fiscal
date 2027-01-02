@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { pedir } from './api.js'
+import AccesoEmpresa from './AccesoEmpresa.jsx'
 import Documentos from './Documentos.jsx'
 import Formulario from './Formulario.jsx'
 import Sincronizar from './Sincronizar.jsx'
 
 // se borra al cerrar la pestaña
-const CLAVE = 'boveda-token'
+const CLAVE = 'boveda-sesion'
 
 export default function App() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(CLAVE) ?? '')
+  const [sesion, setSesion] = useState(() => JSON.parse(sessionStorage.getItem(CLAVE) ?? 'null'))
+  const token = sesion?.token ?? ''
+  const esAdmin = sesion?.rol === 'admin'
+  const [entrando, setEntrando] = useState(false)
   const [empresas, setEmpresas] = useState(null)
   const [programacionActiva, setProgramacionActiva] = useState(true)
   const [editando, setEditando] = useState(null) // null, 'nueva' o una empresa
@@ -19,7 +23,7 @@ export default function App() {
 
   const salir = useCallback(() => {
     sessionStorage.removeItem(CLAVE)
-    setToken('')
+    setSesion(null)
     setEmpresas(null)
     setEditando(null)
     setViendo(null)
@@ -34,21 +38,46 @@ export default function App() {
       setAlmacen(estado.almacen)
       setError('')
     } catch (e) {
-      if (e.estado === 401) salir()
       setError(e.message)
     }
-  }, [token, salir])
+  }, [token])
 
   useEffect(() => {
-    if (token) cargar()
-  }, [token, cargar])
+    if (token && esAdmin) cargar()
+  }, [token, esAdmin, cargar])
 
-  function entrar(evento) {
+  useEffect(() => {
+    const vencida = () => {
+      salir()
+      setError('La sesión venció. Vuelva a entrar.')
+    }
+    window.addEventListener('sesion-vencida', vencida)
+    return () => window.removeEventListener('sesion-vencida', vencida)
+  }, [salir])
+
+  async function entrar(evento) {
     evento.preventDefault()
-    const valor = new FormData(evento.target).get('token').trim()
-    sessionStorage.setItem(CLAVE, valor)
+    const datos = new FormData(evento.target)
+    setEntrando(true)
     setError('')
-    setToken(valor)
+    try {
+      const nueva = await pedir('', '/sesion', {
+        method: 'POST',
+        body: JSON.stringify({ usuario: datos.get('usuario'), clave: datos.get('clave') })
+      })
+      sessionStorage.setItem(CLAVE, JSON.stringify(nueva))
+      setSesion(nueva)
+    } catch (e) {
+      setError(e.message)
+    }
+    setEntrando(false)
+  }
+
+  function cerrarSesion() {
+    // si la API no responde igual se sale; la sesión vence sola
+    pedir(token, '/sesion', { method: 'DELETE' }).catch(() => {})
+    setError('')
+    salir()
   }
 
   if (!token) {
@@ -62,24 +91,28 @@ export default function App() {
           <div className="presentacion-texto">
             <p className="sobrelinea">ADMINISTRACIÓN FISCAL</p>
             <h1>Todo en orden.<br />Todo bajo control.</h1>
-            <p>Gestiona las empresas conectadas y consulta sus documentos fiscales desde un solo lugar.</p>
+            <p>Consulta tus documentos fiscales desde un solo lugar.</p>
           </div>
-          <p className="presentacion-pie">Acceso privado para administradores</p>
+          <p className="presentacion-pie">Acceso privado</p>
         </section>
 
         <section className="acceso">
           <div className="acceso-cabecera">
             <p className="sobrelinea">BIENVENIDO</p>
             <h2>Iniciar sesión</h2>
-            <p>Ingresa tu token para acceder al portal.</p>
+            <p>Ingresa tu usuario y contraseña.</p>
           </div>
           <form className="tarjeta formulario-acceso" onSubmit={entrar}>
             <label>
-              Token de administración
-              <input name="token" type="password" autoComplete="current-password" required autoFocus />
+              Usuario
+              <input name="usuario" autoComplete="username" required autoFocus />
+            </label>
+            <label>
+              Contraseña
+              <input name="clave" type="password" autoComplete="current-password" required />
             </label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="boton-principal">Entrar al portal <span aria-hidden="true">→</span></button>
+            <button className="boton-principal" disabled={entrando}>Entrar al portal <span aria-hidden="true">→</span></button>
           </form>
           <p className="nota-seguridad"><span aria-hidden="true">●</span> Conexión protegida</p>
         </section>
@@ -97,15 +130,20 @@ export default function App() {
           <span className="marca-icono" aria-hidden="true">B</span>
           <span className="marca-texto">
             <strong>Bóveda Fiscal</strong>
-            <small>Consola de administración</small>
+            <small>{esAdmin ? 'Consola de administración' : 'Consulta de documentos'}</small>
           </span>
         </div>
         <div className="acciones-cuenta">
           <span className="sesion-segura"><span aria-hidden="true">●</span> Sesión segura</span>
-          <button className="secundario boton-salir" onClick={salir}>Salir</button>
+          <button className="secundario boton-salir" onClick={cerrarSesion}>Salir</button>
         </div>
       </header>
 
+      {!esAdmin ? (
+        <section className="contenido">
+          <Documentos token={token} base="/empresa" nombre={sesion.empresa} />
+        </section>
+      ) : (
       <section className="contenido">
         <div className="barra-entorno">
           {almacen && (
@@ -134,18 +172,28 @@ export default function App() {
             alTerminar={cargar}
           />
         ) : viendo ? (
-          <Documentos token={token} empresa={viendo} alVolver={() => setViendo(null)} />
-        ) : editando ? (
-          <Formulario
-            key={editando.codigo ?? 'nueva'}
+          <Documentos
             token={token}
-            empresa={editando === 'nueva' ? null : editando}
-            alCancelar={() => setEditando(null)}
-            alGuardar={() => {
-              setEditando(null)
-              cargar()
-            }}
+            base={`/clientes/${viendo.codigo}`}
+            nombre={viendo.nombre}
+            alVolver={() => setViendo(null)}
           />
+        ) : editando ? (
+          <>
+            <Formulario
+              key={editando.codigo ?? 'nueva'}
+              token={token}
+              empresa={editando === 'nueva' ? null : editando}
+              alCancelar={() => setEditando(null)}
+              alGuardar={() => {
+                setEditando(null)
+                cargar()
+              }}
+            />
+            {editando !== 'nueva' && (
+              <AccesoEmpresa key={editando.codigo} token={token} empresa={editando} alCambiar={cargar} />
+            )}
+          </>
         ) : (
           <>
             <div className="encabezado-pagina">
@@ -203,6 +251,7 @@ export default function App() {
                     </div>
                     <p className="empresa-codigo">{e.codigo}</p>
                     <p className="empresa-url">{e.url}</p>
+                    {e.usuario && <p className="empresa-codigo">Usuario de consulta: {e.usuario}</p>}
                     <p className="empresa-horario">
                       {e.programada ? `Horario · ${e.ventana_inicio} – ${e.ventana_fin}` : 'Sincronización automática apagada'}
                     </p>
@@ -219,6 +268,7 @@ export default function App() {
           </>
         )}
       </section>
+      )}
     </main>
   )
 }
